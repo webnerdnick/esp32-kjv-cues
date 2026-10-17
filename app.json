@@ -1,0 +1,19 @@
+{
+  "package_id": "com.webnerdnick.kjvcues",
+  "edition": "202601",
+  "name": "KJV Cues",
+  "version": "0.1.0",
+  "min_app_version": "2.2.10",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "permissions": [
+    { "name": "g2-microphone", "desc": "Listens to the conversation so KJV Cues can suggest relevant Bible verses." },
+    { "name": "phone-microphone", "desc": "Optional: listen through the phone's microphone instead of the glasses." },
+    {
+      "name": "network",
+      "desc": "Streams audio to Soniox for transcription and, if you add a key, asks Anthropic's Claude for verse suggestions.",
+      "whitelist": ["wss://stt-rt.soniox.com", "https://api.anthropic.com"]
+    }
+  ],
+  "supported_languages": ["en"]
+}
