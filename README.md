@@ -1,5 +1,7 @@
 # KJV Cues
 
+> **ESP32 fork.** This repo ports KJV Cues to the Waveshare ESP32-S3-Touch-AMOLED-1.8 as standalone firmware. That firmware lives in [`firmware/`](firmware/README.md). The TypeScript G2 app below stays here: it generates the bundled verse data and serves as the reference implementation the C++ port is tested against. The original glasses app is at [webnerdnick/kjv-cues](https://github.com/webnerdnick/kjv-cues).
+
 An Even Hub plugin for the Even Realities G2. It listens to the conversation you're in, like Conversate, and quietly shows relevant King James Bible verses on the glasses.
 
 ```
