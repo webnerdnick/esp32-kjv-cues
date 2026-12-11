@@ -1,5 +1,7 @@
 #include "touch_cal.h"
 
+#include "screen_sleep.h"
+
 #include <cmath>
 
 #include "bsp/esp-bsp.h"
@@ -50,10 +52,20 @@ void save_cal()
     }
 }
 
+bool g_swallow;  // the touch that woke the screen: hidden from LVGL until lifted
+
 void calibrated_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
     g_raw_read_cb(indev, data);
     g_touch_down = data->state == LV_INDEV_STATE_PRESSED;
+    if (g_touch_down && screen_asleep()) {
+        screen_wake();
+        g_swallow = true;
+    }
+    if (g_swallow) {
+        if (!g_touch_down) g_swallow = false;
+        data->state = LV_INDEV_STATE_RELEASED;
+    }
     if (!g_cal.active) {
         return;
     }

@@ -2,6 +2,7 @@
 
 #include "bsp/esp-bsp.h"
 #include "bsp/touch.h"
+#include "esp_lcd_panel_ops.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
 
@@ -12,6 +13,8 @@ namespace {
 constexpr int kDrawLines = 40;  // 368 x 40 x 2 B = 29 KB
 
 lv_indev_t *g_input;
+esp_lcd_panel_handle_t g_panel;
+constexpr int kBrightness = 60;
 
 // The panel needs even-aligned areas.
 void round_area(lv_area_t *a)
@@ -33,6 +36,7 @@ lv_display_t *display_start()
     esp_lcd_panel_io_handle_t io = nullptr;
     const bsp_display_config_t bsp_cfg = {};
     ESP_ERROR_CHECK(bsp_display_new(&bsp_cfg, &panel, &io));
+    g_panel = panel;
 
     lvgl_port_display_cfg_t cfg = {};
     cfg.io_handle = io;
@@ -63,7 +67,7 @@ lv_display_t *display_start()
         ESP_LOGE(TAG, "lvgl_port_add_touch failed");
     }
 
-    bsp_display_brightness_set(60);
+    bsp_display_brightness_set(kBrightness);
     ESP_LOGI(TAG, "display started, %d-line draw buffer in internal DMA RAM", kDrawLines);
     return disp;
 }
@@ -71,4 +75,16 @@ lv_display_t *display_start()
 lv_indev_t *display_input()
 {
     return g_input;
+}
+
+void display_set_on(bool on)
+{
+    if (!g_panel) return;
+    if (on) {
+        esp_lcd_panel_disp_on_off(g_panel, true);
+        bsp_display_brightness_set(kBrightness);
+    } else {
+        bsp_display_brightness_set(0);
+        esp_lcd_panel_disp_on_off(g_panel, false);
+    }
 }

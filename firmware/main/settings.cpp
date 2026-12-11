@@ -119,3 +119,24 @@ bool settings_take_setup_request()
     nvs_close(h);
     return set;
 }
+
+bool settings_screen_sleep()
+{
+    nvs_handle_t h;
+    uint8_t on = 1;  // default on: saves the AMOLED from static images
+    if (nvs_open("prefs", NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, "sleep", &on);
+        nvs_close(h);
+    }
+    return on;
+}
+
+void settings_set_screen_sleep(bool on)
+{
+    nvs_handle_t h;
+    if (nvs_open("prefs", NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_set_u8(h, "sleep", on ? 1 : 0);
+    nvs_commit(h);
+    nvs_close(h);
+    ESP_LOGI(TAG, "screen sleep %s", on ? "on" : "off");
+}

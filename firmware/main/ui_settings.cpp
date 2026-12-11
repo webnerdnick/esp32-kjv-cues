@@ -6,6 +6,7 @@
 #include "esp_system.h"
 #include "lvgl.h"
 #include "portal.h"
+#include "screen_sleep.h"
 #include "settings.h"
 #include "wifi.h"
 
@@ -181,6 +182,11 @@ void on_reset(lv_event_t *)
     esp_restart();
 }
 
+void on_sleep_switch(lv_event_t *e)
+{
+    screen_sleep_set_enabled(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
+}
+
 void on_settings_gesture(lv_event_t *)
 {
     if (lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_BOTTOM) settings_close();
@@ -266,6 +272,23 @@ void ui_settings_open()
     lv_obj_t *reset = button(g_set.menu, "Reset Wi-Fi & key", 0x7A2828, on_reset);
     lv_obj_align(reset, LV_ALIGN_TOP_MID, 0, 80 + kButtonH + 24);
     g_set.reset_label = lv_obj_get_child(reset, 0);
+
+    // Screen sleep toggle.
+    lv_obj_t *row = lv_obj_create(g_set.menu);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, BSP_LCD_H_RES - 2 * kSide - 20, 44);
+    lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 80 + 2 * (kButtonH + 24) - 4);
+    lv_obj_set_scrollable(row, false);
+    lv_obj_t *sleep_label = label(row, &lv_font_montserrat_20, 0xFFFFFF, "Screen sleep");
+    lv_obj_align(sleep_label, LV_ALIGN_LEFT_MID, 8, -7);
+    lv_obj_t *sleep_hint = label(row, &lv_font_montserrat_14, kDim, "Off after 3 min idle");
+    lv_obj_align(sleep_hint, LV_ALIGN_LEFT_MID, 8, 14);
+    lv_obj_t *sw = lv_switch_create(row);
+    lv_obj_set_size(sw, 64, 34);
+    lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
+    lv_obj_set_style_bg_color(sw, lv_color_hex(0x2E7D32), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+    if (screen_sleep_enabled()) lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_add_event_cb(sw, on_sleep_switch, LV_EVENT_VALUE_CHANGED, nullptr);
 
     // Phone panel: shown once the LAN page is up.
     g_set.phone = lv_obj_create(scr);

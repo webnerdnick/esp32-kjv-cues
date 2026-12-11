@@ -25,3 +25,8 @@ bool settings_take_setup_request();
 
 // "...abcd": enough to recognise a key, never the key.
 std::string settings_key_hint(const std::string &key);
+
+// Screen sleep: turn the screen off after a few idle minutes when not
+// listening. A display preference, so "Reset Wi-Fi & key" keeps it.
+bool settings_screen_sleep();
+void settings_set_screen_sleep(bool on);

@@ -23,6 +23,7 @@
 #include "lvgl.h"
 #include "nvs_flash.h"
 #include "portal.h"
+#include "screen_sleep.h"
 #include "settings.h"
 #include "soniox.h"
 #include "suggest.h"
@@ -50,14 +51,21 @@ void on_segment(const std::string &segment)
     suggest_feed(segment);
 }
 
+// BOOT tap: wakes the screen if it's off, otherwise Listen/Stop.
 void toggle_listening()
 {
-    soniox_set_listening(!soniox_is_listening());
+    bool woke = false;
+    if (bsp_display_lock(0)) {
+        woke = screen_wake();
+        bsp_display_unlock();
+    }
+    if (!woke) soniox_set_listening(!soniox_is_listening());
 }
 
 void open_settings()
 {
     if (bsp_display_lock(0)) {
+        screen_wake();
         ui_settings_open();
         bsp_display_unlock();
     }
@@ -118,6 +126,7 @@ void finish_display(void (*build)())
         } else {
             build();
         }
+        screen_sleep_start();
         bsp_display_unlock();
     }
 }

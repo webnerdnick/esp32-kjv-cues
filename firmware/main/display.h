@@ -11,3 +11,7 @@ lv_display_t *display_start();
 
 // The touch input device (null if touch failed to start).
 lv_indev_t *display_input();
+
+// Panel on/off for screen sleep (brightness 0 + display off, which on AMOLED
+// turns every pixel off). Call with the display lock held.
+void display_set_on(bool on);
