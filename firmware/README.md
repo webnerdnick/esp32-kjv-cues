@@ -1,7 +1,11 @@
 # KJV Cues firmware (ESP32-S3)
 
-ESP-IDF firmware for the Waveshare ESP32-S3-Touch-AMOLED-1.8
-(ESP32-S3R8, 8MB octal PSRAM, 16MB flash, 368×448 CO5300 AMOLED, CST820 touch).
+ESP-IDF firmware for the Waveshare ESP32-S3-Touch-AMOLED-1.8. Waveshare's BSP detects
+the board revision at boot (original SH8601 + FT3168, or newer CO5300 + CST816),
+so one build runs on either.
+
+Board: ESP32-S3R8, 8MB octal PSRAM, 16MB flash, 1.8" 368×448 AMOLED over QSPI,
+capacitive touch over I2C.
 
 The TypeScript project at the repo root stays the source of truth for verse
 data and acts as the test oracle for the C++ port.
@@ -37,7 +41,7 @@ USB Serial/JTAG device. In an admin PowerShell on Windows:
 
 ```powershell
 usbipd list                      # find the "USB JTAG/serial debug unit" BUSID
-usbipd bind --busid <BUSID>      # once per device
+usbipd bind --busid <BUSID>      # once per device; add --force if USBPcap is installed
 usbipd attach --wsl --busid <BUSID>
 ```
 
