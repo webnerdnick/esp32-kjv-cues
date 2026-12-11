@@ -1,7 +1,8 @@
 #pragma once
 
-// Live transcript screen: connection status, mic level meter, and the
-// running transcript (committed text in white, in-progress words in grey),
-// and a Listen/Stop button.
+// Main screen: connection status and mic level meter, the current verse
+// suggestion (swipe left/right for older/newer ones), the last lines of the
+// transcript (committed text light, in-progress words dim), and a
+// Listen/Stop button.
 // Call with the display lock held.
 void ui_live_build();

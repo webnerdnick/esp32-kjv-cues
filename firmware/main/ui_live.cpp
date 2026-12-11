@@ -3,6 +3,7 @@
 #include "bsp/esp-bsp.h"
 #include "live.h"
 #include "soniox.h"
+#include "suggest.h"
 #include "lvgl.h"
 
 namespace {
@@ -27,6 +28,66 @@ lv_obj_t *g_spans;
 lv_span_t *g_final_span;
 lv_span_t *g_interim_span;
 uint32_t g_text_version = UINT32_MAX;
+
+// Suggestion card.
+lv_obj_t *g_card;
+lv_obj_t *g_ref;
+lv_obj_t *g_reason;
+lv_obj_t *g_position;
+lv_obj_t *g_verse_box;
+lv_obj_t *g_verse;
+lv_obj_t *g_empty;
+SuggestSnapshot g_suggestions;
+size_t g_index = 0;  // 0 = newest
+size_t g_shown_index = SIZE_MAX;
+int g_shown_id = -1;
+
+uint32_t source_color(const std::string &source)
+{
+    if (source == "mentioned") return 0x60B0FF;
+    if (source == "topic") return 0xE0A040;
+    return 0x80C080;  // search
+}
+
+void show_suggestion()
+{
+    const auto &items = g_suggestions.items;
+    lv_obj_set_hidden(g_empty, !items.empty());
+    lv_obj_set_hidden(g_card, items.empty());
+    if (items.empty()) return;
+    if (g_index >= items.size()) g_index = items.size() - 1;
+    const ShownSuggestion &s = items[g_index];
+    if (s.id == g_shown_id && g_index == g_shown_index) return;
+    g_shown_id = s.id;
+    g_shown_index = g_index;
+
+    lv_label_set_text(g_ref, s.label.c_str());
+    lv_label_set_text_fmt(g_reason, LV_SYMBOL_BULLET " %s", s.reason.c_str());
+    lv_obj_set_style_text_color(g_reason, lv_color_hex(source_color(s.source)), 0);
+    if (items.size() > 1) {
+        lv_label_set_text_fmt(g_position, "%u / %u", (unsigned)(g_index + 1), (unsigned)items.size());
+    } else {
+        lv_label_set_text(g_position, "");
+    }
+    // Long passages drop to the small font; anything still too tall scrolls.
+    lv_obj_set_style_text_font(g_verse, s.text.size() <= 190 ? &lv_font_montserrat_20 : &lv_font_montserrat_14, 0);
+    lv_label_set_text(g_verse, s.text.c_str());
+    lv_obj_scroll_to_y(g_verse_box, 0, LV_ANIM_OFF);
+}
+
+void on_gesture(lv_event_t *)
+{
+    const lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
+    const size_t n = g_suggestions.items.size();
+    if (dir == LV_DIR_LEFT && g_index + 1 < n) {
+        g_index++;  // older
+    } else if (dir == LV_DIR_RIGHT && g_index > 0) {
+        g_index--;  // newer
+    } else {
+        return;
+    }
+    show_suggestion();
+}
 
 const char *net_icon(NetState s)
 {
@@ -64,6 +125,13 @@ void refresh(lv_timer_t *)
     // Map -60..-10 dBFS onto the meter.
     const int v = (int)LV_CLAMP(0.0f, (s.level_db + 60.0f) * 2.0f, 100.0f);
     lv_bar_set_value(g_meter, v, LV_ANIM_OFF);
+
+    if (suggest_version() != g_suggestions.version) {
+        g_suggestions = suggest_get();
+        g_index = 0;  // jump to the newest
+        g_shown_id = -1;
+        show_suggestion();
+    }
 
     if (s.text_version != g_text_version) {
         g_text_version = s.text_version;
@@ -103,24 +171,84 @@ void ui_live_build()
     lv_obj_set_style_bg_color(g_meter, lv_color_hex(0x40A0FF), LV_PART_INDICATOR);
     lv_obj_align(g_meter, LV_ALIGN_TOP_MID, 0, kTop + 28);
 
-    // Transcript area: clips older lines off the top.
+    // Suggestion card, between the meter and the transcript strip.
+    const int card_top = kTop + 44;
+    const int strip_h = 38;
+    const int strip_top = BSP_LCD_V_RES - kButtonBottom - kButtonH - 10 - strip_h;
+    const int card_w = BSP_LCD_H_RES - 2 * kSide;
+    const int card_h = strip_top - 8 - card_top;
+
+    g_empty = lv_label_create(scr);
+    lv_obj_set_width(g_empty, card_w);
+    lv_label_set_text(g_empty, "Verses will appear here as you talk.\n\nSay a reference like \"John 3:16\", or just talk.");
+    lv_obj_set_style_text_align(g_empty, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(g_empty, lv_color_hex(0x707070), 0);
+    lv_obj_set_style_text_font(g_empty, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(g_empty, kSide, card_top + card_h / 2 - 30);
+
+    g_card = lv_obj_create(scr);
+    lv_obj_remove_style_all(g_card);
+    lv_obj_set_pos(g_card, kSide, card_top);
+    lv_obj_set_size(g_card, card_w, card_h);
+    lv_obj_set_scrollable(g_card, false);
+
+    g_ref = lv_label_create(g_card);
+    lv_obj_set_width(g_ref, card_w - 60);
+    lv_label_set_long_mode(g_ref, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_font(g_ref, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(g_ref, lv_color_hex(0xF0C860), 0);
+    lv_obj_set_pos(g_ref, 0, 0);
+
+    g_position = lv_label_create(g_card);
+    lv_obj_set_style_text_font(g_position, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(g_position, lv_color_hex(0x707070), 0);
+    lv_obj_align(g_position, LV_ALIGN_TOP_RIGHT, 0, 6);
+
+    g_reason = lv_label_create(g_card);
+    lv_obj_set_width(g_reason, card_w);
+    lv_label_set_long_mode(g_reason, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_font(g_reason, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(g_reason, 0, 30);
+
+    g_verse_box = lv_obj_create(g_card);
+    lv_obj_remove_style_all(g_verse_box);
+    lv_obj_set_pos(g_verse_box, 0, 54);
+    lv_obj_set_size(g_verse_box, card_w, card_h - 54);
+    lv_obj_set_scroll_dir(g_verse_box, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(g_verse_box, LV_SCROLLBAR_MODE_ACTIVE);
+
+    g_verse = lv_label_create(g_verse_box);
+    lv_obj_set_width(g_verse, card_w - 6);
+    lv_label_set_long_mode(g_verse, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_color(g_verse, lv_color_white(), 0);
+    lv_obj_set_style_text_line_space(g_verse, 3, 0);
+
+    lv_obj_set_hidden(g_card, true);
+    lv_obj_add_event_cb(scr, on_gesture, LV_EVENT_GESTURE, nullptr);
+
+    // Transcript strip: the last couple of lines, older text clipped off the top.
     lv_obj_t *area = lv_obj_create(scr);
     lv_obj_remove_style_all(area);
-    const int top = kTop + 46;
-    lv_obj_set_pos(area, kSide, top);
-    lv_obj_set_size(area, BSP_LCD_H_RES - 2 * kSide, BSP_LCD_V_RES - top - kButtonBottom - kButtonH - 10);
+    lv_obj_set_pos(area, kSide, strip_top);
+    lv_obj_set_size(area, card_w, strip_h);
     lv_obj_set_scrollable(area, false);
+    lv_obj_t *rule = lv_obj_create(scr);
+    lv_obj_remove_style_all(rule);
+    lv_obj_set_style_bg_opa(rule, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(rule, lv_color_hex(0x303030), 0);
+    lv_obj_set_pos(rule, kSide, strip_top - 5);
+    lv_obj_set_size(rule, card_w, 1);
 
     g_spans = lv_spangroup_create(area);
     lv_obj_set_width(g_spans, BSP_LCD_H_RES - 2 * kSide);
     lv_obj_set_height(g_spans, LV_SIZE_CONTENT);
-    lv_obj_set_style_text_font(g_spans, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_line_space(g_spans, 4, 0);
+    lv_obj_set_style_text_font(g_spans, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_line_space(g_spans, 2, 0);
 
     g_final_span = lv_spangroup_add_span(g_spans);
-    lv_style_set_text_color(lv_span_get_style(g_final_span), lv_color_white());
+    lv_style_set_text_color(lv_span_get_style(g_final_span), lv_color_hex(0xB0B0B0));
     g_interim_span = lv_spangroup_add_span(g_spans);
-    lv_style_set_text_color(lv_span_get_style(g_interim_span), lv_color_hex(0x8C8C8C));
+    lv_style_set_text_color(lv_span_get_style(g_interim_span), lv_color_hex(0x6C6C6C));
     lv_obj_align(g_spans, LV_ALIGN_BOTTOM_LEFT, 0, 0);
 
     g_button = lv_button_create(scr);

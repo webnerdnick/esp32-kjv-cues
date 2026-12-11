@@ -1,0 +1,33 @@
+#pragma once
+
+// Runs the offline suggestion engine (kjv_core) on its own task. Soniox
+// segments are queued in; the UI polls the resulting list.
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "kjv/bible_data.h"
+
+struct ShownSuggestion {
+    int id;
+    std::string label;   // "John 3:16"
+    std::string text;    // verse text
+    std::string source;  // "mentioned" / "topic" / "search"
+    std::string reason;  // "Mentioned" / topic label / "Shared words"
+};
+
+// Start the engine task. `data` must outlive it.
+void suggest_start(const kjv::BibleData &data);
+
+// Queue a committed transcript segment (any task). Dropped if not started.
+void suggest_feed(const std::string &segment);
+
+// Suggestions so far, newest first (at most 30). `version` changes whenever
+// the list does.
+struct SuggestSnapshot {
+    std::vector<ShownSuggestion> items;
+    uint32_t version = 0;
+};
+uint32_t suggest_version();
+SuggestSnapshot suggest_get();

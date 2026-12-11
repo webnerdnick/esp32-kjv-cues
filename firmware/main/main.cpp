@@ -1,4 +1,4 @@
-// KJV Cues firmware, phase 2: microphone -> Soniox -> live transcript.
+// KJV Cues firmware: microphone -> Soniox -> suggestion engine -> verse on screen.
 //
 // Boot: reset/scan the board, start the display, load (or run) touch
 // calibration, then show the live screen. Audio runs immediately so the
@@ -18,6 +18,7 @@
 #include "nvs_flash.h"
 #include "settings.h"
 #include "soniox.h"
+#include "suggest.h"
 #include "touch_cal.h"
 #include "ui_live.h"
 #include "wifi.h"
@@ -38,8 +39,7 @@ void init_nvs()
 
 void on_segment(const std::string &segment)
 {
-    // Phase 4 feeds these to the suggestion engine.
-    (void)segment;
+    suggest_feed(segment);
 }
 
 void toggle_listening()
@@ -87,7 +87,9 @@ extern "C" void app_main(void)
     board_init();
     start_display();
 
-    if (!bible_open()) {
+    if (const kjv::BibleData *bible = bible_open()) {
+        suggest_start(*bible);
+    } else {
         live_set_stt(SttState::Error, "Bible data missing: idf.py bible-flash");
     }
 
