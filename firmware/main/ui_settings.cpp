@@ -223,11 +223,6 @@ lv_obj_t *switch_row(lv_obj_t *parent, int y, const char *title, const char *hin
     return sw;
 }
 
-void on_settings_gesture(lv_event_t *)
-{
-    if (lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_BOTTOM) settings_close();
-}
-
 }  // namespace
 
 void ui_setup_build()
@@ -274,7 +269,6 @@ void ui_settings_open()
     lv_obj_t *scr = g_set.screen = lv_obj_create(nullptr);
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
     lv_obj_set_scrollable(scr, false);
-    lv_obj_add_event_cb(scr, on_settings_gesture, LV_EVENT_GESTURE, nullptr);
 
     lv_obj_t *title = label(scr, &lv_font_montserrat_24, kGold, "Settings");
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, kTop + 4);
