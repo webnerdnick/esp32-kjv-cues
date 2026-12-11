@@ -17,12 +17,14 @@ struct LiveSnapshot {
     std::string final_text;   // tail of the committed transcript
     std::string interim_text; // current non-final tokens
     uint32_t text_version = 0;
+    bool listening = false;
 };
 
 void live_init();
 void live_set_net(NetState s, const char *detail = nullptr);
 void live_set_stt(SttState s, const char *detail = nullptr);
 void live_set_level(float db);
+void live_set_listening(bool on);
 void live_append_final(const std::string &text);
 void live_set_interim(const std::string &text);
 LiveSnapshot live_get();

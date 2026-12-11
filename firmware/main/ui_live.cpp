@@ -2,6 +2,7 @@
 
 #include "bsp/esp-bsp.h"
 #include "live.h"
+#include "soniox.h"
 #include "lvgl.h"
 
 namespace {
@@ -11,6 +12,14 @@ namespace {
 constexpr int kSide = 20;
 constexpr int kTop = 18;
 constexpr int kBottom = 26;
+// Touch readings stop ~35 px above the bottom edge, so the button sits above
+// that band: 52 px tall, bottom edge 48 px from the bottom.
+constexpr int kButtonH = 52;
+constexpr int kButtonBottom = 48;
+
+lv_obj_t *g_button;
+lv_obj_t *g_button_label;
+int g_button_state = -1;
 
 lv_obj_t *g_status;
 lv_obj_t *g_meter;
@@ -34,9 +43,20 @@ uint32_t stt_color(SttState s)
     }
 }
 
+void on_button(lv_event_t *)
+{
+    soniox_set_listening(!soniox_is_listening());
+}
+
 void refresh(lv_timer_t *)
 {
     const LiveSnapshot s = live_get();
+
+    if ((int)s.listening != g_button_state) {
+        g_button_state = s.listening;
+        lv_label_set_text(g_button_label, s.listening ? LV_SYMBOL_STOP "  Stop" : LV_SYMBOL_PLAY "  Listen");
+        lv_obj_set_style_bg_color(g_button, lv_color_hex(s.listening ? 0xB03030 : 0x2E7D32), 0);
+    }
 
     lv_label_set_text_fmt(g_status, "%s  %s", net_icon(s.net), s.detail.c_str());
     lv_obj_set_style_text_color(g_status, lv_color_hex(stt_color(s.stt)), 0);
@@ -88,7 +108,7 @@ void ui_live_build()
     lv_obj_remove_style_all(area);
     const int top = kTop + 46;
     lv_obj_set_pos(area, kSide, top);
-    lv_obj_set_size(area, BSP_LCD_H_RES - 2 * kSide, BSP_LCD_V_RES - top - kBottom);
+    lv_obj_set_size(area, BSP_LCD_H_RES - 2 * kSide, BSP_LCD_V_RES - top - kButtonBottom - kButtonH - 10);
     lv_obj_set_scrollable(area, false);
 
     g_spans = lv_spangroup_create(area);
@@ -102,6 +122,17 @@ void ui_live_build()
     g_interim_span = lv_spangroup_add_span(g_spans);
     lv_style_set_text_color(lv_span_get_style(g_interim_span), lv_color_hex(0x8C8C8C));
     lv_obj_align(g_spans, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+
+    g_button = lv_button_create(scr);
+    lv_obj_set_size(g_button, 160, kButtonH);
+    lv_obj_set_style_radius(g_button, kButtonH / 2, 0);
+    lv_obj_set_style_shadow_width(g_button, 0, 0);
+    lv_obj_align(g_button, LV_ALIGN_BOTTOM_MID, 0, -kButtonBottom);
+    lv_obj_add_event_cb(g_button, on_button, LV_EVENT_CLICKED, nullptr);
+    g_button_label = lv_label_create(g_button);
+    lv_obj_set_style_text_font(g_button_label, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(g_button_label, lv_color_white(), 0);
+    lv_obj_center(g_button_label);
 
     refresh(nullptr);
     lv_timer_create(refresh, 100, nullptr);

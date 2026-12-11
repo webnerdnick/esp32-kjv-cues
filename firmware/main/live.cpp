@@ -46,6 +46,12 @@ void live_set_level(float db)
     g_state.level_db = db;
 }
 
+void live_set_listening(bool on)
+{
+    Lock l;
+    g_state.listening = on;
+}
+
 void live_append_final(const std::string &text)
 {
     if (text.empty()) {

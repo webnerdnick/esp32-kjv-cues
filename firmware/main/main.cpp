@@ -6,6 +6,7 @@
 
 #include "audio.h"
 #include "board.h"
+#include "button.h"
 #include "display.h"
 #include "bsp/esp-bsp.h"
 #include "esp_heap_caps.h"
@@ -38,6 +39,11 @@ void on_segment(const std::string &segment)
 {
     // Phase 4 feeds these to the suggestion engine.
     (void)segment;
+}
+
+void toggle_listening()
+{
+    soniox_set_listening(!soniox_is_listening());
 }
 
 void start_display()
@@ -81,6 +87,7 @@ extern "C" void app_main(void)
     start_display();
 
     audio_start(soniox_send_pcm);
+    button_start(toggle_listening);  // side BOOT button = Listen/Stop
 
     const Settings settings = settings_load();
     if (settings.wifi_ssid.empty()) {

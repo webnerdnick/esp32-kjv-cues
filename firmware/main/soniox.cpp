@@ -47,7 +47,8 @@ std::string g_config_json;
 SegmentSink g_on_segment;
 volatile bool g_ready = false;  // config sent on the current connection
 volatile bool g_fatal = false;
-bool g_stopped = false;
+volatile bool g_finished = false;  // server acknowledged end of stream
+std::atomic<bool> g_want{false};   // user wants to listen (button)
 
 std::string g_rx;       // reassembly buffer for fragmented frames
 std::string g_segment;  // committed, not yet handed on
@@ -185,6 +186,7 @@ void handle_message(const char *data, size_t len)
     }
     const bool finished = cJSON_IsTrue(cJSON_GetObjectItem(msg, "finished"));
     cJSON_Delete(msg);
+    if (finished) g_finished = true;
 
     g_segment += new_final;
     live_append_final(new_final);
@@ -202,6 +204,7 @@ void on_ws_event(void *, esp_event_base_t, int32_t id, void *event_data)
     auto *ev = static_cast<esp_websocket_event_data_t *>(event_data);
     switch (id) {
     case WEBSOCKET_EVENT_CONNECTED: {
+        if (!g_want) break;  // paused meanwhile; the sender task stops us
         ESP_LOGI(TAG, "connected; sending config");
         const int sent = esp_websocket_client_send_text(g_client, g_config_json.data(),
                                                         g_config_json.size(), pdMS_TO_TICKS(5000));
@@ -218,7 +221,7 @@ void on_ws_event(void *, esp_event_base_t, int32_t id, void *event_data)
         g_ready = false;
         flush_segment();  // don't lose words committed right before the drop
         live_set_interim("");
-        if (!g_fatal) {
+        if (g_want && !g_fatal) {
             ESP_LOGW(TAG, "disconnected; will reconnect");
             live_set_stt(SttState::Reconnecting, "Soniox reconnecting");
         }
@@ -247,6 +250,36 @@ void on_ws_event(void *, esp_event_base_t, int32_t id, void *event_data)
     }
 }
 
+// Graceful stop: send what's buffered, end the stream so Soniox finalizes the
+// last words, wait briefly for them, then disconnect. Nothing is billed while
+// stopped.
+void end_session(uint8_t *chunk)
+{
+    if (g_ready && esp_websocket_client_is_connected(g_client)) {
+        size_t n;
+        while ((n = xStreamBufferReceive(g_audio, chunk, kSendChunkBytes, 0)) > 0) {
+            if (esp_websocket_client_send_bin(g_client, reinterpret_cast<const char *>(chunk), n,
+                                              pdMS_TO_TICKS(kSendTimeoutMs)) < 0) {
+                break;
+            }
+        }
+        // An empty text frame ends the stream; Soniox replies with the final
+        // tokens and "finished".
+        g_finished = false;
+        esp_websocket_client_send_text(g_client, "", 0, pdMS_TO_TICKS(2000));
+        for (int i = 0; i < 30 && !g_finished; i++) {
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
+    }
+    g_ready = false;
+    esp_websocket_client_stop(g_client);
+    xStreamBufferReset(g_audio);
+    flush_segment();
+    live_set_interim("");
+    live_set_stt(SttState::Off, "Paused");
+    ESP_LOGI(TAG, "listening stopped%s", g_finished ? "" : " (no final ack)");
+}
+
 // Drains the audio buffer onto the socket. A weak Wi-Fi link can stall a
 // write for a second or more; doing that here (not in the mic task) with a
 // generous timeout keeps the stream alive. Audio captured while reconnecting
@@ -255,11 +288,12 @@ void on_ws_event(void *, esp_event_base_t, int32_t id, void *event_data)
 void sender_task(void *)
 {
     static uint8_t chunk[kSendChunkBytes];
+    bool running = false;  // client started
     size_t sent_bytes = 0;
     int64_t window_start = esp_timer_get_time();
     while (true) {
         const int64_t now = esp_timer_get_time();
-        if (now - window_start >= 5000000) {
+        if (running && now - window_start >= 5000000) {
             // One line of link health every 5 s.
             wifi_ap_record_t ap = {};
             const int rssi = esp_wifi_sta_get_ap_info(&ap) == ESP_OK ? ap.rssi : 0;
@@ -273,15 +307,34 @@ void sender_task(void *)
             sent_bytes = 0;
             window_start = now;
         }
-        if (g_fatal && !g_stopped) {
-            // Can't stop the client from its own event handler; do it here.
-            g_stopped = true;
-            g_ready = false;
+        // Start/stop the session here: the client can't be stopped from its
+        // own event handler, and stopping blocks, so not from the UI either.
+        if (g_fatal && running) {
             esp_websocket_client_stop(g_client);
+            running = false;
+            g_ready = false;
+            g_want = false;
+            live_set_listening(false);
             ESP_LOGE(TAG, "stopped after a fatal error");
         }
-        if (!g_audio || g_stopped) {
-            vTaskDelay(pdMS_TO_TICKS(200));
+        if (g_want && !running) {
+            g_fatal = false;
+            g_finished = false;
+            xStreamBufferReset(g_audio);
+            live_set_stt(SttState::Connecting, "Connecting to Soniox");
+            esp_websocket_client_start(g_client);
+            running = true;
+            window_start = esp_timer_get_time();
+            sent_bytes = 0;
+            ESP_LOGI(TAG, "listening started");
+        }
+        if (!g_want && running) {
+            end_session(chunk);
+            running = false;
+            continue;
+        }
+        if (!running) {
+            vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }
         if (!g_ready || !esp_websocket_client_is_connected(g_client)) {
@@ -324,18 +377,32 @@ void soniox_start(const std::string &api_key, SegmentSink on_segment)
 
     g_client = esp_websocket_client_init(&cfg);
     esp_websocket_register_events(g_client, WEBSOCKET_EVENT_ANY, on_ws_event, nullptr);
-    live_set_stt(SttState::Connecting, "Connecting to Soniox");
-    esp_websocket_client_start(g_client);
-
-    xTaskCreatePinnedToCore(sender_task, "stt_send", 4096, nullptr, 5, nullptr, 1);
-    // Created last: soniox_send_pcm starts buffering once this is non-null.
     g_audio = xStreamBufferCreateWithCaps(kAudioBufferBytes, 1, MALLOC_CAP_SPIRAM);
+    if (!g_want) {
+        live_set_stt(SttState::Off, "Paused");
+    }
+    // The sender task connects when listening is switched on.
+    xTaskCreatePinnedToCore(sender_task, "stt_send", 4096, nullptr, 5, nullptr, 1);
+}
+
+void soniox_set_listening(bool on)
+{
+    g_want = on;
+    live_set_listening(on);
+    if (on && !g_client) {
+        live_set_stt(SttState::Connecting, "Waiting for Wi-Fi");
+    }
+}
+
+bool soniox_is_listening()
+{
+    return g_want;
 }
 
 void soniox_send_pcm(const int16_t *samples, size_t count)
 {
     // Called from the mic task: never block on the network here.
-    if (!g_audio || g_stopped) return;
+    if (!g_audio || !g_want) return;
     const size_t bytes = count * sizeof(int16_t);
     if (xStreamBufferSpacesAvailable(g_audio) < bytes) {
         g_dropped_chunks++;
