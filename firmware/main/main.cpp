@@ -11,13 +11,16 @@
 #include "bible.h"
 #include "board.h"
 #include "button.h"
+#include "chime.h"
 #include "display.h"
 #include "bsp/esp-bsp.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "live.h"
+#include "lvgl.h"
 #include "nvs_flash.h"
 #include "portal.h"
 #include "settings.h"
@@ -60,16 +63,37 @@ void open_settings()
     }
 }
 
-void start_display(void (*build)())
+constexpr int kSplashMs = 1800;  // minimum time the title is up
+constexpr int kFadeMs = 300;
+int64_t g_splash_at;
+lv_obj_t *g_splash;
+
+// Screen on, title fading in, chime. The rest of boot carries on meanwhile.
+void start_display()
 {
     if (!display_start()) {
         return;
     }
-    if (display_input() && bsp_display_lock(0)) {
-        touch_cal_install(display_input());
+    if (bsp_display_lock(0)) {
+        if (display_input()) touch_cal_install(display_input());
+        lv_obj_t *scr = lv_screen_active();
+        lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
+        g_splash = lv_label_create(scr);
+        lv_label_set_text(g_splash, "KJV Cues");
+        lv_obj_set_style_text_font(g_splash, &lv_font_montserrat_40, 0);
+        lv_obj_set_style_text_color(g_splash, lv_color_hex(0xF0C860), 0);
+        lv_obj_center(g_splash);
+        lv_obj_fade_in(g_splash, 600, 0);
         bsp_display_unlock();
     }
+    g_splash_at = esp_timer_get_time();
+    chime_play();
+}
 
+// After the splash has had its time: touch calibration if needed, then the
+// first real screen.
+void finish_display(void (*build)())
+{
     // Recalibrate when nothing is stored, or when a finger is on the screen
     // at boot (give LVGL a few read cycles to see it).
     const bool have_cal = touch_cal_load();
@@ -79,7 +103,16 @@ void start_display(void (*build)())
         ESP_LOGI(TAG, "touch held at boot: recalibrating");
     }
 
+    const int shown_ms = (int)((esp_timer_get_time() - g_splash_at) / 1000);
+    if (shown_ms < kSplashMs - kFadeMs) vTaskDelay(pdMS_TO_TICKS(kSplashMs - kFadeMs - shown_ms));
+    if (g_splash && bsp_display_lock(0)) {
+        lv_obj_fade_out(g_splash, kFadeMs, 0);
+        bsp_display_unlock();
+        vTaskDelay(pdMS_TO_TICKS(kFadeMs));
+    }
+
     if (bsp_display_lock(0)) {
+        g_splash = nullptr;
         if (!have_cal || held) {
             touch_cal_start(build);
         } else {
@@ -102,17 +135,20 @@ extern "C" void app_main(void)
     const Settings settings = settings_load();
     if (settings.wifi_ssid.empty() || settings_take_setup_request()) {
         ESP_LOGI(TAG, "starting setup");
-        start_display(ui_setup_build);
+        start_display();
+        finish_display(ui_setup_build);
         portal_start_setup(settings);
         return;
     }
-    start_display(ui_live_build);
+    start_display();
 
+    // Load the Bible while the title is showing.
     if (const kjv::BibleData *bible = bible_open()) {
         suggest_start(*bible);
     } else {
         live_set_stt(SttState::Error, "Bible data missing: idf.py bible-flash");
     }
+    finish_display(ui_live_build);
 
     audio_start(soniox_send_pcm);
     // Side BOOT button: tap = Listen/Stop, hold 3 s = settings.
