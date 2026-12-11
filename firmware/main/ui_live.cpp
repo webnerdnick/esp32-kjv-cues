@@ -49,6 +49,21 @@ uint32_t source_color(const std::string &source)
     return 0x80C080;  // search
 }
 
+// Largest font that shows the whole passage without scrolling. If even the
+// small one doesn't fit, use the medium one and let it scroll: scrolling is
+// needed either way, so keep it readable.
+void fit_verse_font()
+{
+    static const lv_font_t *const kFonts[] = {&lv_font_montserrat_24, &lv_font_montserrat_20, &lv_font_montserrat_14};
+    const int32_t room = lv_obj_get_content_height(g_verse_box);
+    for (const lv_font_t *font : kFonts) {
+        lv_obj_set_style_text_font(g_verse, font, 0);
+        lv_obj_update_layout(g_verse);
+        if (lv_obj_get_height(g_verse) <= room) return;
+    }
+    lv_obj_set_style_text_font(g_verse, &lv_font_montserrat_20, 0);
+}
+
 void show_suggestion()
 {
     const auto &items = g_suggestions.items;
@@ -69,9 +84,8 @@ void show_suggestion()
     } else {
         lv_label_set_text(g_position, "");
     }
-    // Long passages drop to the small font; anything still too tall scrolls.
-    lv_obj_set_style_text_font(g_verse, s.text.size() <= 190 ? &lv_font_montserrat_20 : &lv_font_montserrat_14, 0);
     lv_label_set_text(g_verse, s.text.c_str());
+    fit_verse_font();
     lv_obj_scroll_to_y(g_verse_box, 0, LV_ANIM_OFF);
 }
 
