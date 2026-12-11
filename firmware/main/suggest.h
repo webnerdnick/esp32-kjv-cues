@@ -11,7 +11,8 @@
 
 struct ShownSuggestion {
     int id;
-    std::string label;   // "John 3:16"
+    std::string label;        // "1 Corinthians 13:4-7"
+    std::string short_label;  // "1 Cor 13:4-7"
     std::string text;    // verse text
     std::string source;  // "mentioned" / "topic" / "search"
     std::string reason;  // "Mentioned" / topic label / "Shared words"

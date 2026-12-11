@@ -29,7 +29,7 @@ void publish(const std::vector<kjv::Suggestion> &batch)
     // is the one shown.
     for (size_t i = batch.size(); i-- > 0;) {
         const kjv::Suggestion &s = batch[i];
-        g_items.insert(g_items.begin(), ShownSuggestion{s.id, s.passage.label, s.passage.text,
+        g_items.insert(g_items.begin(), ShownSuggestion{s.id, s.passage.label, s.passage.short_label, s.passage.text,
                                                         kjv::source_name(s.source), s.reason});
     }
     if (g_items.size() > kMaxShown) g_items.resize(kMaxShown);

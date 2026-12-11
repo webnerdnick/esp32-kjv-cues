@@ -31,6 +31,7 @@ uint32_t g_text_version = UINT32_MAX;
 
 // Suggestion card.
 lv_obj_t *g_card;
+lv_obj_t *g_header;
 lv_obj_t *g_ref;
 lv_obj_t *g_reason;
 lv_obj_t *g_position;
@@ -76,13 +77,19 @@ void show_suggestion()
     g_shown_id = s.id;
     g_shown_index = g_index;
 
-    lv_label_set_text(g_ref, s.label.c_str());
     lv_label_set_text_fmt(g_reason, LV_SYMBOL_BULLET " %s", s.reason.c_str());
     lv_obj_set_style_text_color(g_reason, lv_color_hex(source_color(s.source)), 0);
     if (items.size() > 1) {
         lv_label_set_text_fmt(g_position, "%u / %u", (unsigned)(g_index + 1), (unsigned)items.size());
     } else {
         lv_label_set_text(g_position, "");
+    }
+    // Reference, reason and position share one row. Long book names switch
+    // to the abbreviated label so the reason keeps some room.
+    lv_label_set_text(g_ref, s.label.c_str());
+    lv_obj_update_layout(g_header);
+    if (lv_obj_get_width(g_ref) > lv_obj_get_content_width(g_header) * 2 / 3) {
+        lv_label_set_text(g_ref, s.short_label.c_str());
     }
     lv_label_set_text(g_verse, s.text.c_str());
     fit_verse_font();
@@ -208,28 +215,37 @@ void ui_live_build()
     lv_obj_set_size(g_card, card_w, card_h);
     lv_obj_set_scrollable(g_card, false);
 
-    g_ref = lv_label_create(g_card);
-    lv_obj_set_width(g_ref, card_w - 60);
-    lv_label_set_long_mode(g_ref, LV_LABEL_LONG_MODE_DOTS);
+    // Header row: reference (gold), reason (coloured by source, truncated
+    // first), position. Bottom-aligned so the small text sits on the
+    // reference's baseline.
+    g_header = lv_obj_create(g_card);
+    lv_obj_remove_style_all(g_header);
+    lv_obj_set_size(g_header, card_w, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(g_header, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(g_header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
+    lv_obj_set_style_pad_column(g_header, 10, 0);
+    lv_obj_set_scrollable(g_header, false);
+
+    g_ref = lv_label_create(g_header);
     lv_obj_set_style_text_font(g_ref, &lv_font_montserrat_24, 0);
     lv_obj_set_style_text_color(g_ref, lv_color_hex(0xF0C860), 0);
-    lv_obj_set_pos(g_ref, 0, 0);
 
-    g_position = lv_label_create(g_card);
-    lv_obj_set_style_text_font(g_position, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(g_position, lv_color_hex(0x707070), 0);
-    lv_obj_align(g_position, LV_ALIGN_TOP_RIGHT, 0, 6);
-
-    g_reason = lv_label_create(g_card);
-    lv_obj_set_width(g_reason, card_w);
+    g_reason = lv_label_create(g_header);
+    lv_obj_set_flex_grow(g_reason, 1);
     lv_label_set_long_mode(g_reason, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_font(g_reason, &lv_font_montserrat_14, 0);
-    lv_obj_set_pos(g_reason, 0, 30);
+    lv_obj_set_style_pad_bottom(g_reason, 3, 0);
+
+    g_position = lv_label_create(g_header);
+    lv_obj_set_style_text_font(g_position, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(g_position, lv_color_hex(0x707070), 0);
+    lv_obj_set_style_pad_bottom(g_position, 3, 0);
 
     g_verse_box = lv_obj_create(g_card);
     lv_obj_remove_style_all(g_verse_box);
-    lv_obj_set_pos(g_verse_box, 0, 54);
-    lv_obj_set_size(g_verse_box, card_w, card_h - 54);
+    constexpr int kVerseTop = 36;
+    lv_obj_set_pos(g_verse_box, 0, kVerseTop);
+    lv_obj_set_size(g_verse_box, card_w, card_h - kVerseTop);
     lv_obj_set_scroll_dir(g_verse_box, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_verse_box, LV_SCROLLBAR_MODE_ACTIVE);
 
