@@ -3,8 +3,10 @@
 // Sources, in priority order:
 //   1. mentioned — a reference spoken aloud ("turn to John 3:16"). Instant.
 //   2. claude    — context-aware picks, throttled (Claude mode only).
-//   3. topic     — curated modern-phrase → verse table. Instant, offline.
-//   4. search    — BM25 over the whole KJV. Instant, offline.
+//   3. quoted    — a verse recited (nearly) word for word: a BM25 hit strong
+//                  enough to beat any topic. Reported as source "search".
+//   4. topic     — curated modern-phrase → verse table. Instant, offline.
+//   5. search    — BM25 over the whole KJV. Instant, offline.
 // In Claude mode, topic/search only run as a fallback for a while after Claude errors.
 
 import { parseRef, refKey, type Kjv, type Passage, type VerseRef } from '../bible/kjv'
@@ -48,6 +50,15 @@ const CLAUDE_MIN_NEW_WORDS = 15
 const CLAUDE_WINDOW_CHARS = 1500
 const CLAUDE_RETRY_MS = 2 * 60_000 // offline fallback lasts this long after an error
 const SEARCH_WINDOW_WORDS = 50
+// A quote: long recitations score ~80-140 with 6+ shared terms; loose
+// conversational overlap stays under ~45 with 3-4. Short quotes lose their
+// common words ("God", "Lord") to the df cut, so they also count when they
+// clearly lead the next-best verse.
+const QUOTE_STRONG_SCORE = 60
+const QUOTE_STRONG_MATCHED = 5
+const QUOTE_SCORE = 40
+const QUOTE_MATCHED = 4
+const QUOTE_LEAD = 1.6
 
 const countWords = (s: string) => (s.match(/\S+/g) ?? []).length
 
@@ -99,7 +110,7 @@ export class SuggestionEngine {
       return
     }
 
-    const local = this.fromTopics(text) ?? this.fromSearch()
+    const local = this.fromQuote() ?? this.fromTopics(text) ?? this.fromSearch()
     if (local) this.emit([local])
   }
 
@@ -149,11 +160,35 @@ export class SuggestionEngine {
     return null
   }
 
+  private searchWindow(): string {
+    return this.recentTranscript(2000).split(/\s+/).slice(-SEARCH_WINDOW_WORDS).join(' ')
+  }
+
+  /** A recited verse wins over topics, and doesn't wait for SEARCH_MIN_NEW_WORDS. */
+  private fromQuote(): Suggestion | null {
+    const t = this.now()
+    if (t - this.lastLocalAt < LOCAL_GAP_MS / 2) return null
+    // A verse just shown still sits in the window; judge what's left.
+    const hits = this.opts.index
+      .search(this.searchWindow(), { limit: 6, minMatched: 3 })
+      .filter(h => !this.recentlyShown(h.ref))
+    const [top, next] = hits
+    if (!top) return null
+    const strong = top.score >= QUOTE_STRONG_SCORE && top.matched >= QUOTE_STRONG_MATCHED
+    const leads = top.score >= QUOTE_SCORE && top.matched >= QUOTE_MATCHED && top.score >= QUOTE_LEAD * (next?.score ?? 0)
+    if (!strong && !leads) return null
+    const passage = this.opts.kjv.passage(top.ref)
+    if (!passage) return null
+    this.lastLocalAt = t
+    this.wordsSinceSearch = 0
+    return this.make(passage, 'search', 'Quoted')
+  }
+
   private fromSearch(): Suggestion | null {
     const t = this.now()
     if (this.wordsSinceSearch < SEARCH_MIN_NEW_WORDS || t - this.lastLocalAt < LOCAL_GAP_MS) return null
     this.wordsSinceSearch = 0
-    const window = this.recentTranscript(2000).split(/\s+/).slice(-SEARCH_WINDOW_WORDS).join(' ')
+    const window = this.searchWindow()
     for (const hit of this.opts.index.search(window, { limit: 5, minMatched: 3 })) {
       if (hit.score < SEARCH_MIN_SCORE) break
       if (this.recentlyShown(hit.ref)) continue

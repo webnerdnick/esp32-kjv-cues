@@ -75,6 +75,25 @@ describe('SuggestionEngine (local)', () => {
     expect(t.out[0].source).toBe('search')
   })
 
+  it('prefers a recited verse over a one-word topic match', () => {
+    const t = setup()
+    // "peace" alone would trigger the Peace topic (as heard live, with Soniox's slip).
+    t.engine.addFinal('For I know the thoughts that I think toward you,')
+    t.engine.addFinal('the thoughts of peace and of evil, not to give you an expected end.')
+    expect(t.labels()).toEqual(['Jeremiah 29:11'])
+    expect(t.out[0].source).toBe('search')
+    expect(t.out[0].reason).toBe('Quoted')
+  })
+
+  it('recognises a short quote without waiting for more words', () => {
+    const t = setup()
+    t.engine.addFinal('the peace of God which passeth all understanding shall keep your hearts')
+    expect(t.labels()).toEqual(['Philippians 4:7'])
+    t.advance(15_000)
+    t.engine.addFinal('trust in the Lord with all thine heart and lean not unto thine own understanding')
+    expect(t.labels()).toEqual(['Philippians 4:7', 'Proverbs 3:5'])
+  })
+
   it('stays quiet during small talk', () => {
     const t = setup()
     t.engine.addFinal('so yeah the traffic was terrible this morning and then I spilled coffee')

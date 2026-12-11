@@ -3,8 +3,10 @@
 // Port of src/suggest/engine.ts (offline sources; Claude is a later phase).
 // Turns committed transcript segments into verse suggestions:
 //   1. mentioned - a reference spoken aloud ("turn to John 3:16"). Instant.
-//   2. topic     - curated modern-phrase -> verse table.
-//   3. search    - BM25 over the whole KJV.
+//   2. quoted    - a verse recited (nearly) word for word; beats topics.
+//                  Reported as Source::Search with reason "Quoted".
+//   3. topic     - curated modern-phrase -> verse table.
+//   4. search    - BM25 over the whole KJV.
 
 #include <cstdint>
 #include <deque>
@@ -47,6 +49,8 @@ private:
     bool recently_shown(const VerseRef &ref, int64_t now, int64_t window) const;
     Suggestion make(Passage p, Source source, std::string reason, int64_t now);
     std::vector<Suggestion> from_mentions(const std::string &text, int64_t now);
+    std::string search_window() const;
+    std::optional<Suggestion> from_quote(int64_t now);
     std::optional<Suggestion> from_topics(const std::string &text, int64_t now);
     std::optional<Suggestion> from_search(int64_t now);
     void emit(const std::vector<Suggestion> &s, int64_t now);

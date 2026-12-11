@@ -423,11 +423,11 @@ engine	1	30000	my mom passed away and I am grieving	Matthew 5:4|topic|Grief
 engine	1	240000	anxious again today	Matthew 6:34|topic|Worry
 engine	1	480000	anxious again, so worried	1 Peter 5:7|topic|Worry
 engine	2	0	the Lord is my shepherd I shall not want	
-engine	2	5000	he maketh me to lie down in green pastures he leadeth me beside the still waters	Psalms 23:2|search|Shared words
-engine	2	30000	he restoreth my soul he leadeth me in the paths of righteousness for his name sake	
-engine	2	60000	yea though I walk through the valley of the shadow of death I will fear no evil for thou art with me	Isaiah 41:10|topic|Fear
+engine	2	5000	he maketh me to lie down in green pastures he leadeth me beside the still waters	Psalms 23:2|search|Quoted
+engine	2	30000	he restoreth my soul he leadeth me in the paths of righteousness for his name sake	Psalms 23:3|search|Quoted
+engine	2	60000	yea though I walk through the valley of the shadow of death I will fear no evil for thou art with me	Psalms 23:4|search|Quoted
 engine	2	90000	thy rod and thy staff they comfort me thou preparest a table before me in the presence of mine enemies	Matthew 5:44|topic|Conflict
-engine	2	120000	thou anointest my head with oil my cup runneth over surely goodness and mercy shall follow me	Romans 8:1|topic|Grace
+engine	2	120000	thou anointest my head with oil my cup runneth over surely goodness and mercy shall follow me	Psalms 23:5|search|Quoted
 engine	3	0	segment 0 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	Ephesians 4:32|topic|Forgiveness
 engine	3	7000	segment 1 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
 engine	3	14000	segment 2 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
@@ -658,3 +658,17 @@ engine	3	1582000	segment 226 we were talking about how the prodigal son came hom
 engine	3	1589000	like it says in Proverbs 3:5 trust in the Lord	Proverbs 3:5|mentioned|Mentioned
 engine	3	1596000	segment 228 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
 engine	3	1603000	segment 229 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	4	44226	Luke 1:45.	Luke 1:45|mentioned|Mentioned
+engine	4	66724	You know, we can talk about God's sovereignty, we can talk about man's.	
+engine	4	74302	Free will, or why God and His perfect goodness allows suffering.	Romans 8:28|topic|Hard times
+engine	4	95239	"Fear thou not, for I am with thee; be not dismayed."	Isaiah 41:10|topic|Fear
+engine	4	97463	"For I am thy God."	
+engine	4	106634	"For I know the thoughts that I think toward you,	
+engine	4	122703	the thoughts of peace and of evil, not to give you an expected end."	Jeremiah 29:11|search|Quoted
+engine	4	141223	Luke 1:27.	Luke 1:27|mentioned|Mentioned
+engine	5	0	the peace of God which passeth all understanding shall keep your hearts	Philippians 4:7|search|Quoted
+engine	5	15000	trust in the Lord with all thine heart and lean not unto thine own understanding	Proverbs 3:5|search|Quoted
+engine	5	20000	in the beginning God created the heaven and the earth	
+engine	5	40000	in the beginning God created the heaven and the earth	Genesis 1:1|search|Quoted
+engine	5	60000	so yeah the traffic was terrible this morning and I spilled coffee on my shirt	
+engine	5	90000	be careful for nothing but in every thing by prayer and supplication with thanksgiving	Philippians 4:6|search|Quoted

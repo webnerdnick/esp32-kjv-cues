@@ -122,6 +122,8 @@ void refresh(lv_timer_t *)
     lv_label_set_text_fmt(g_status, "%s  %s", net_icon(s.net), s.detail.c_str());
     lv_obj_set_style_text_color(g_status, lv_color_hex(stt_color(s.stt)), 0);
 
+    // The meter only means something while audio is going out.
+    lv_obj_set_hidden(g_meter, !s.listening);
     // Map -60..-10 dBFS onto the meter.
     const int v = (int)LV_CLAMP(0.0f, (s.level_db + 60.0f) * 2.0f, 100.0f);
     lv_bar_set_value(g_meter, v, LV_ANIM_OFF);

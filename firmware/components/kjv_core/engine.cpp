@@ -14,6 +14,12 @@ constexpr int64_t kLocalGapMs = 20000;
 constexpr int kSearchMinNewWords = 25;
 constexpr double kSearchMinScore = 25;
 constexpr size_t kSearchWindowWords = 50;
+// Quotes: see QUOTE_* in engine.ts.
+constexpr double kQuoteStrongScore = 60;
+constexpr int kQuoteStrongMatched = 5;
+constexpr double kQuoteScore = 40;
+constexpr int kQuoteMatched = 4;
+constexpr double kQuoteLead = 1.6;
 constexpr int64_t kNever = std::numeric_limits<int64_t>::min() / 4;  // -Infinity
 
 bool is_space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'; }
@@ -84,7 +90,8 @@ std::vector<Suggestion> Engine::add_final(const std::string &segment, int64_t no
         return mentioned;
     }
 
-    std::optional<Suggestion> local = from_topics(text, now);
+    std::optional<Suggestion> local = from_quote(now);
+    if (!local) local = from_topics(text, now);
     if (!local) local = from_search(now);
     if (!local) return {};
     std::vector<Suggestion> out{*local};
@@ -151,10 +158,8 @@ std::optional<Suggestion> Engine::from_topics(const std::string &text, int64_t n
     return std::nullopt;
 }
 
-std::optional<Suggestion> Engine::from_search(int64_t now)
+std::string Engine::search_window() const
 {
-    if (words_since_search_ < kSearchMinNewWords || now - last_local_at_ < kLocalGapMs) return std::nullopt;
-    words_since_search_ = 0;
     const std::vector<std::string> words = split_ws(recent_transcript(2000));
     std::string window;
     const size_t from = words.size() > kSearchWindowWords ? words.size() - kSearchWindowWords : 0;
@@ -162,7 +167,35 @@ std::optional<Suggestion> Engine::from_search(int64_t now)
         if (i > from) window += ' ';
         window += words[i];
     }
-    for (const SearchHit &hit : search(window, data_, 5, 3)) {
+    return window;
+}
+
+std::optional<Suggestion> Engine::from_quote(int64_t now)
+{
+    if (now - last_local_at_ < kLocalGapMs / 2) return std::nullopt;
+    // A verse just shown still sits in the window; judge what's left.
+    std::vector<SearchHit> hits;
+    for (const SearchHit &h : search(search_window(), data_, 6, 3)) {
+        if (!recently_shown(data_.ref_of(h.verse), now, kRepeatWindowMs)) hits.push_back(h);
+    }
+    if (hits.empty()) return std::nullopt;
+    const SearchHit &top = hits[0];
+    const double next = hits.size() > 1 ? hits[1].score : 0;
+    const bool strong = top.score >= kQuoteStrongScore && top.matched >= kQuoteStrongMatched;
+    const bool leads = top.score >= kQuoteScore && top.matched >= kQuoteMatched && top.score >= kQuoteLead * next;
+    if (!strong && !leads) return std::nullopt;
+    std::optional<Passage> p = passage(data_, data_.ref_of(top.verse));
+    if (!p) return std::nullopt;
+    last_local_at_ = now;
+    words_since_search_ = 0;
+    return make(std::move(*p), Source::Search, "Quoted", now);
+}
+
+std::optional<Suggestion> Engine::from_search(int64_t now)
+{
+    if (words_since_search_ < kSearchMinNewWords || now - last_local_at_ < kLocalGapMs) return std::nullopt;
+    words_since_search_ = 0;
+    for (const SearchHit &hit : search(search_window(), data_, 5, 3)) {
         if (hit.score < kSearchMinScore) break;
         const VerseRef ref = data_.ref_of(hit.verse);
         if (recently_shown(ref, now, kRepeatWindowMs)) continue;

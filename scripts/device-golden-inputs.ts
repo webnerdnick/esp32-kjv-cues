@@ -97,4 +97,24 @@ export const SCENARIOS: [number, string][][] = [
           : `segment ${i} we were talking about how the prodigal son came home to his father who ran to meet him and forgave him`,
     ]),
   ],
+  // The first live hardware session (2026-12-11), as Soniox heard it.
+  [
+    [44_226, 'Luke 1:45.'],
+    [66_724, "You know, we can talk about God's sovereignty, we can talk about man's."],
+    [74_302, 'Free will, or why God and His perfect goodness allows suffering.'],
+    [95_239, '"Fear thou not, for I am with thee; be not dismayed."'],
+    [97_463, '"For I am thy God."'],
+    [106_634, '"For I know the thoughts that I think toward you,'],
+    [122_703, 'the thoughts of peace and of evil, not to give you an expected end."'],
+    [141_223, 'Luke 1:27.'],
+  ],
+  // Quotes, short and long, with small talk between.
+  [
+    [0, 'the peace of God which passeth all understanding shall keep your hearts'],
+    [15_000, 'trust in the Lord with all thine heart and lean not unto thine own understanding'],
+    [20_000, 'in the beginning God created the heaven and the earth'],
+    [40_000, 'in the beginning God created the heaven and the earth'],
+    [60_000, 'so yeah the traffic was terrible this morning and I spilled coffee on my shirt'],
+    [90_000, 'be careful for nothing but in every thing by prayer and supplication with thanksgiving'],
+  ],
 ]
