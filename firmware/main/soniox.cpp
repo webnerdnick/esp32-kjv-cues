@@ -1,0 +1,277 @@
+#include "soniox.h"
+
+#include <cctype>
+#include <cstring>
+
+#include "cJSON.h"
+#include "esp_crt_bundle.h"
+#include "esp_log.h"
+#include "esp_websocket_client.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "live.h"
+
+static const char *TAG = "soniox";
+
+namespace {
+
+constexpr const char *kEndpoint = "wss://stt-rt.soniox.com/transcribe-websocket";
+constexpr int kMaxSegmentWords = 30;
+
+const char *const kBookNames[] = {
+    "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth",
+    "1 Samuel", "2 Samuel", "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra",
+    "Nehemiah", "Esther", "Job", "Psalms", "Proverbs", "Ecclesiastes", "Song of Solomon",
+    "Isaiah", "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos",
+    "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai", "Zechariah",
+    "Malachi", "Matthew", "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians",
+    "2 Corinthians", "Galatians", "Ephesians", "Philippians", "Colossians", "1 Thessalonians",
+    "2 Thessalonians", "1 Timothy", "2 Timothy", "Titus", "Philemon", "Hebrews", "James",
+    "1 Peter", "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation",
+};
+
+esp_websocket_client_handle_t g_client;
+std::string g_auth_header;
+std::string g_config_json;
+SegmentSink g_on_segment;
+volatile bool g_ready = false;  // config sent on the current connection
+volatile bool g_fatal = false;
+bool g_stopped = false;
+
+std::string g_rx;       // reassembly buffer for fragmented frames
+std::string g_segment;  // committed, not yet handed on
+
+std::string build_config(const std::string &api_key)
+{
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddStringToObject(root, "api_key", api_key.c_str());
+    cJSON_AddStringToObject(root, "model", "stt-rt-v5");
+    cJSON_AddStringToObject(root, "audio_format", "pcm_s16le");
+    cJSON_AddNumberToObject(root, "sample_rate", 16000);
+    cJSON_AddNumberToObject(root, "num_channels", 1);
+    const char *hints[] = {"en"};
+    cJSON_AddItemToObject(root, "language_hints", cJSON_CreateStringArray(hints, 1));
+    cJSON_AddBoolToObject(root, "enable_endpoint_detection", true);
+
+    cJSON *context = cJSON_AddObjectToObject(root, "context");
+    cJSON *general = cJSON_AddArrayToObject(context, "general");
+    cJSON *topic = cJSON_CreateObject();
+    cJSON_AddStringToObject(topic, "key", "topic");
+    cJSON_AddStringToObject(topic, "value",
+                            "Conversation that may quote or discuss the King James Bible");
+    cJSON_AddItemToArray(general, topic);
+    cJSON_AddItemToObject(context, "terms",
+                          cJSON_CreateStringArray(kBookNames, sizeof(kBookNames) / sizeof(*kBookNames)));
+
+    char *s = cJSON_PrintUnformatted(root);
+    std::string out(s);
+    cJSON_free(s);
+    cJSON_Delete(root);
+    return out;
+}
+
+bool is_control(const char *t)
+{
+    // "<end>" (endpoint) and "<fin>" (finalize), possibly padded.
+    while (*t == ' ') t++;
+    if (*t != '<') return false;
+    const char *p = t + 1;
+    while (*p >= 'a' && *p <= 'z') p++;
+    if (p == t + 1 || *p != '>') return false;
+    p++;
+    while (*p == ' ') p++;
+    return *p == '\0';
+}
+
+int count_words(const std::string &s)
+{
+    int n = 0;
+    bool in = false;
+    for (char c : s) {
+        const bool sp = isspace((unsigned char)c);
+        if (!sp && !in) n++;
+        in = !sp;
+    }
+    return n;
+}
+
+std::string collapse_ws(const std::string &s)
+{
+    std::string out;
+    bool space = false;
+    for (char c : s) {
+        if (isspace((unsigned char)c)) {
+            space = !out.empty();
+        } else {
+            if (space) out += ' ';
+            out += c;
+            space = false;
+        }
+    }
+    return out;
+}
+
+void flush_segment()
+{
+    const std::string text = collapse_ws(g_segment);
+    g_segment.clear();
+    if (text.empty()) return;
+    ESP_LOGI(TAG, "segment: %s", text.c_str());
+    if (g_on_segment) g_on_segment(text);
+}
+
+bool ends_sentence(const std::string &s)
+{
+    size_t i = s.find_last_not_of(" \t\r\n");
+    if (i == std::string::npos) return false;
+    if (strchr("\"')]", s[i]) && i > 0) i--;
+    return s[i] == '.' || s[i] == '?' || s[i] == '!';
+}
+
+void handle_message(const char *data, size_t len)
+{
+    cJSON *msg = cJSON_ParseWithLength(data, len);
+    if (!msg) {
+        ESP_LOGW(TAG, "unparseable message (%u bytes)", (unsigned)len);
+        return;
+    }
+    const cJSON *code = cJSON_GetObjectItem(msg, "error_code");
+    if (cJSON_IsNumber(code) && code->valueint) {
+        const cJSON *m = cJSON_GetObjectItem(msg, "error_message");
+        const int c = code->valueint;
+        char detail[96];
+        snprintf(detail, sizeof(detail), "Soniox error %d: %.70s", c,
+                 cJSON_IsString(m) ? m->valuestring : "unknown");
+        ESP_LOGE(TAG, "%s", detail);
+        // Errors a retry won't fix: bad/expired key, no credit, forbidden.
+        if (c == 400 || c == 401 || c == 402 || c == 403) {
+            g_fatal = true;
+        }
+        live_set_stt(SttState::Error, detail);
+        cJSON_Delete(msg);
+        return;
+    }
+
+    std::string interim;
+    bool endpoint = false;
+    std::string new_final;
+    const cJSON *tokens = cJSON_GetObjectItem(msg, "tokens");
+    const cJSON *tok;
+    cJSON_ArrayForEach(tok, tokens)
+    {
+        const cJSON *text = cJSON_GetObjectItem(tok, "text");
+        if (!cJSON_IsString(text)) continue;
+        const bool is_final = cJSON_IsTrue(cJSON_GetObjectItem(tok, "is_final"));
+        if (is_control(text->valuestring)) {
+            if (is_final) endpoint = true;
+            continue;
+        }
+        if (is_final) {
+            new_final += text->valuestring;
+        } else {
+            interim += text->valuestring;
+        }
+    }
+    const bool finished = cJSON_IsTrue(cJSON_GetObjectItem(msg, "finished"));
+    cJSON_Delete(msg);
+
+    g_segment += new_final;
+    live_append_final(new_final);
+    live_set_interim(collapse_ws(interim));
+
+    const bool interim_empty = collapse_ws(interim).empty();
+    if (endpoint || (ends_sentence(g_segment) && interim_empty) ||
+        count_words(g_segment) >= kMaxSegmentWords || finished) {
+        flush_segment();
+    }
+}
+
+void on_ws_event(void *, esp_event_base_t, int32_t id, void *event_data)
+{
+    auto *ev = static_cast<esp_websocket_event_data_t *>(event_data);
+    switch (id) {
+    case WEBSOCKET_EVENT_CONNECTED: {
+        ESP_LOGI(TAG, "connected; sending config");
+        const int sent = esp_websocket_client_send_text(g_client, g_config_json.data(),
+                                                        g_config_json.size(), pdMS_TO_TICKS(5000));
+        if (sent == (int)g_config_json.size()) {
+            g_ready = true;
+            live_set_stt(SttState::Listening, "Listening");
+        } else {
+            ESP_LOGE(TAG, "config send failed (%d)", sent);
+        }
+        break;
+    }
+    case WEBSOCKET_EVENT_DISCONNECTED:
+    case WEBSOCKET_EVENT_CLOSED:
+        g_ready = false;
+        flush_segment();  // don't lose words committed right before the drop
+        live_set_interim("");
+        if (!g_fatal) {
+            ESP_LOGW(TAG, "disconnected; will reconnect");
+            live_set_stt(SttState::Reconnecting, "Soniox reconnecting");
+        }
+        break;
+    case WEBSOCKET_EVENT_DATA:
+        if (ev->op_code != 0x1 && ev->op_code != 0x0) break;  // text / continuation
+        if (ev->payload_offset == 0) g_rx.clear();
+        g_rx.append(ev->data_ptr, ev->data_len);
+        if (ev->payload_offset + ev->data_len >= ev->payload_len) {
+            handle_message(g_rx.data(), g_rx.size());
+            g_rx.clear();
+        }
+        break;
+    case WEBSOCKET_EVENT_ERROR:
+        ESP_LOGE(TAG, "error: type %d, handshake status %d, tls err 0x%x, errno %d",
+                 ev->error_handle.error_type, ev->error_handle.esp_ws_handshake_status_code,
+                 ev->error_handle.esp_tls_last_esp_err, ev->error_handle.esp_transport_sock_errno);
+        if (ev->error_handle.esp_ws_handshake_status_code == 401 ||
+            ev->error_handle.esp_ws_handshake_status_code == 403) {
+            g_fatal = true;
+            live_set_stt(SttState::Error, "Soniox rejected the API key");
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+}  // namespace
+
+void soniox_start(const std::string &api_key, SegmentSink on_segment)
+{
+    g_on_segment = on_segment;
+    g_config_json = build_config(api_key);
+    g_auth_header = "Authorization: Bearer " + api_key + "\r\n";
+
+    esp_websocket_client_config_t cfg = {};
+    cfg.uri = kEndpoint;
+    cfg.headers = g_auth_header.c_str();
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    cfg.buffer_size = 4096;
+    cfg.task_stack = 8192;
+    cfg.reconnect_timeout_ms = 3000;
+    cfg.network_timeout_ms = 10000;
+    cfg.enable_close_reconnect = true;  // sessions end normally; start a new one
+
+    g_client = esp_websocket_client_init(&cfg);
+    esp_websocket_register_events(g_client, WEBSOCKET_EVENT_ANY, on_ws_event, nullptr);
+    live_set_stt(SttState::Connecting, "Connecting to Soniox");
+    esp_websocket_client_start(g_client);
+}
+
+void soniox_send_pcm(const int16_t *samples, size_t count)
+{
+    if (!g_client || g_stopped) return;
+    if (g_fatal) {
+        // Can't stop the client from its own event handler; do it here.
+        g_stopped = true;
+        g_ready = false;
+        esp_websocket_client_stop(g_client);
+        ESP_LOGE(TAG, "stopped after a fatal error");
+        return;
+    }
+    if (!g_ready || !esp_websocket_client_is_connected(g_client)) return;
+    esp_websocket_client_send_bin(g_client, reinterpret_cast<const char *>(samples),
+                                  count * sizeof(int16_t), pdMS_TO_TICKS(1000));
+}

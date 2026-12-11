@@ -1,4 +1,5 @@
 idf_component_register(
-    SRCS "main.cpp"
+    SRCS "main.cpp" "board.cpp" "touch_cal.cpp" "settings.cpp" "live.cpp"
+         "wifi.cpp" "audio.cpp" "soniox.cpp" "ui_live.cpp"
     INCLUDE_DIRS "."
 )
