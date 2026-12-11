@@ -207,3 +207,454 @@ topic	42	church	Worship	9	church	57	10	25	0
 topic	43	contentment	Contentment	10	jealous	49	4	11	12
 topic	44	christmas	Christmas	4	christmas	41	2	10	11
 topic	45	easter	Easter	8	easter	39	28	6	0
+digit	turn with me to John 3:16	turn with me to John 3:16
+digit	John three sixteen	John 3 16
+digit	John chapter three verse sixteen	John chapter 3 verse 16
+digit	first Corinthians thirteen verses four through seven	first Corinthians 13 verses 4 through 7
+digit	1st Corinthians 13:4-7 and then Romans 8:28	1st Corinthians 13:4-7 and then Romans 8:28
+digit	Psalm twenty three	Psalm 23
+digit	psalms one hundred nineteen verse one hundred five	psalms 119 verse 105
+digit	Psalm 119 verse 105	Psalm 119 verse 105
+digit	Romans chapter 8	Romans chapter 8
+digit	Romans 8	Romans 8
+digit	Romans eight twenty eight	Romans 8 28
+digit	Genesis 1 1 through 3	Genesis 1 1 through 3
+digit	Matthew 5:3 to 12	Matthew 5:3 to 12
+digit	Matthew 5:3 thru 5	Matthew 5:3 thru 5
+digit	Matthew 5:3–9	Matthew 5:3–9
+digit	Philippians 4 v 6	Philippians 4 v 6
+digit	Philippians 4, verses 6 to 7	Philippians 4, verses 6 to 7
+digit	Phil 4:13	Phil 4:13
+digit	second Timothy three sixteen and seventeen	second Timothy 3 16 and 17
+digit	Jude 1:3	Jude 1:3
+digit	Jude three	Jude 3
+digit	John 1:1 and John 1:1 again	John 1:1 and John 1:1 again
+digit	Job 38:4 is where God answers	Job 38:4 is where God answers
+digit	Mark my words, Acts 2:38	Mark my words, Acts 2:38
+digit	Song of Solomon 2:4	Song of Solomon 2:4
+digit	Revelation twenty one four	Revelation 21 4
+digit	Hebrews 11 1	Hebrews 11 1
+digit	Isaiah 40:31 or Isaiah 41:10	Isaiah 40:31 or Isaiah 41:10
+digit	John 3:99 does not exist	John 3:99 does not exist
+digit	Jonah 5:1 is not a chapter	Jonah 5:1 is not a chapter
+digit	three John 4	3 John 4
+digit	the constructor said John three sixteen	the constructor said John 3 16
+digit	twenty one people read Luke 15	21 people read Luke 15
+digit	ninety nine sheep and one lost	99 sheep and 1 lost
+digit	Ezekiel 37 verse 4 through 14	Ezekiel 37 verse 4 through 14
+digit	Psalm 23 and Psalm 91:1	Psalm 23 and Psalm 91:1
+digit	Genesis 50:26	Genesis 50:26
+digit	I have been so stressed about money and paying the bills	I have been so stressed about money and paying the bills
+digit	my dad passed away last week and I am grieving	my dad passed away last week and I am grieving
+digit	I can’t forgive him for what he did, the bitterness and resentment	I can’t forgive him for what he did, the bitterness and resentment
+digit	feeling anxious and worried, so much anxiety	feeling anxious and worried, so much anxiety
+digit	we are getting married next month, wedding plans	we are getting married next month, wedding plans
+digit	I feel lonely and alone	I feel lonely and alone
+digit	the Lord is my shepherd I shall not want he maketh me to lie down in green pastures	the Lord is my shepherd I shall not want he maketh me to lie down in green pastures
+digit	for God so loved the world that he gave his only begotten son	for God so loved the world that he gave his only begotten son
+digit	love is patient love is kind it does not envy it does not boast	love is patient love is kind it does not envy it does not boast
+digit	blessed are the poor in spirit for theirs is the kingdom of heaven	blessed are the poor in spirit for theirs is the kingdom of heaven
+digit	the wages of sin is death but the gift of God is eternal life	the wages of sin is death but the gift of God is eternal life
+digit	faith hope and charity but the greatest of these is charity	faith hope and charity but the greatest of these is charity
+digit	hello how are you today the weather is fine	hello how are you today the weather is fine
+digit		
+refs	turn with me to John 3:16	42 3 16 0@16
+refs	John three sixteen	42 3 16 0@0
+refs	John chapter three verse sixteen	42 3 16 0@0
+refs	first Corinthians thirteen verses four through seven	45 13 4 7@0
+refs	1st Corinthians 13:4-7 and then Romans 8:28	45 13 4 7@0 | 44 8 28 0@32
+refs	Psalm twenty three	18 23 1 3@0
+refs	psalms one hundred nineteen verse one hundred five	18 119 105 0@0
+refs	Psalm 119 verse 105	18 119 105 0@0
+refs	Romans chapter 8	44 8 1 3@0
+refs	Romans 8	
+refs	Romans eight twenty eight	44 8 28 0@0
+refs	Genesis 1 1 through 3	0 1 1 3@0
+refs	Matthew 5:3 to 12	39 5 3 12@0
+refs	Matthew 5:3 thru 5	39 5 3 5@0
+refs	Matthew 5:3–9	39 5 3 9@0
+refs	Philippians 4 v 6	49 4 6 0@0
+refs	Philippians 4, verses 6 to 7	49 4 6 7@0
+refs	Phil 4:13	
+refs	second Timothy three sixteen and seventeen	54 3 16 0@0
+refs	Jude 1:3	64 1 3 0@0
+refs	Jude three	
+refs	John 1:1 and John 1:1 again	42 1 1 0@0 | 42 1 1 0@13
+refs	Job 38:4 is where God answers	17 38 4 0@0
+refs	Mark my words, Acts 2:38	43 2 38 0@15
+refs	Song of Solomon 2:4	21 2 4 0@0
+refs	Revelation twenty one four	65 21 4 0@0
+refs	Hebrews 11 1	57 11 1 0@0
+refs	Isaiah 40:31 or Isaiah 41:10	22 40 31 0@0 | 22 41 10 0@16
+refs	John 3:99 does not exist	42 3 99 0@0
+refs	Jonah 5:1 is not a chapter	31 5 1 0@0
+refs	three John 4	
+refs	the constructor said John three sixteen	42 3 16 0@21
+refs	twenty one people read Luke 15	
+refs	ninety nine sheep and one lost	
+refs	Ezekiel 37 verse 4 through 14	25 37 4 14@0
+refs	Psalm 23 and Psalm 91:1	18 23 1 3@0 | 18 91 1 0@13
+refs	Genesis 50:26	0 50 26 0@0
+refs	I have been so stressed about money and paying the bills	
+refs	my dad passed away last week and I am grieving	
+refs	I can’t forgive him for what he did, the bitterness and resentment	
+refs	feeling anxious and worried, so much anxiety	
+refs	we are getting married next month, wedding plans	
+refs	I feel lonely and alone	
+refs	the Lord is my shepherd I shall not want he maketh me to lie down in green pastures	
+refs	for God so loved the world that he gave his only begotten son	
+refs	love is patient love is kind it does not envy it does not boast	
+refs	blessed are the poor in spirit for theirs is the kingdom of heaven	
+refs	the wages of sin is death but the gift of God is eternal life	
+refs	faith hope and charity but the greatest of these is charity	
+refs	hello how are you today the weather is fine	
+refs		
+topics	turn with me to John 3:16	
+topics	John three sixteen	
+topics	John chapter three verse sixteen	
+topics	first Corinthians thirteen verses four through seven	
+topics	1st Corinthians 13:4-7 and then Romans 8:28	
+topics	Psalm twenty three	
+topics	psalms one hundred nineteen verse one hundred five	
+topics	Psalm 119 verse 105	
+topics	Romans chapter 8	
+topics	Romans 8	
+topics	Romans eight twenty eight	
+topics	Genesis 1 1 through 3	
+topics	Matthew 5:3 to 12	
+topics	Matthew 5:3 thru 5	
+topics	Matthew 5:3–9	
+topics	Philippians 4 v 6	
+topics	Philippians 4, verses 6 to 7	
+topics	Phil 4:13	
+topics	second Timothy three sixteen and seventeen	
+topics	Jude 1:3	
+topics	Jude three	
+topics	John 1:1 and John 1:1 again	
+topics	Job 38:4 is where God answers	
+topics	Mark my words, Acts 2:38	
+topics	Song of Solomon 2:4	
+topics	Revelation twenty one four	
+topics	Hebrews 11 1	
+topics	Isaiah 40:31 or Isaiah 41:10	
+topics	John 3:99 does not exist	
+topics	Jonah 5:1 is not a chapter	
+topics	three John 4	
+topics	the constructor said John three sixteen	
+topics	twenty one people read Luke 15	
+topics	ninety nine sheep and one lost	
+topics	Ezekiel 37 verse 4 through 14	
+topics	Psalm 23 and Psalm 91:1	
+topics	Genesis 50:26	
+topics	I have been so stressed about money and paying the bills	6:2 0:1
+topics	my dad passed away last week and I am grieving	2:2 13:1
+topics	I can’t forgive him for what he did, the bitterness and resentment	9:2
+topics	feeling anxious and worried, so much anxiety	0:3
+topics	we are getting married next month, wedding plans	10:2
+topics	I feel lonely and alone	4:1
+topics	the Lord is my shepherd I shall not want he maketh me to lie down in green pastures	
+topics	for God so loved the world that he gave his only begotten son	
+topics	love is patient love is kind it does not envy it does not boast	11:1 20:1 43:1
+topics	blessed are the poor in spirit for theirs is the kingdom of heaven	16:1 32:1
+topics	the wages of sin is death but the gift of God is eternal life	16:1 23:1
+topics	faith hope and charity but the greatest of these is charity	24:1 31:1 40:1
+topics	hello how are you today the weather is fine	
+topics		
+search	turn with me to John 3:16	
+search	John three sixteen	
+search	John chapter three verse sixteen	
+search	first Corinthians thirteen verses four through seven	24520:14.829809:2 3666:14.327412:2 23682:14.327412:2 2674:14.290525:2 11111:14.290525:2
+search	1st Corinthians 13:4-7 and then Romans 8:28	
+search	Psalm twenty three	11033:17.201678:2 12044:17.016404:2 12059:15.649711:2 12452:15.649711:2 12455:15.649711:2
+search	psalms one hundred nineteen verse one hundred five	291:18.180206:2 21718:16.440108:2 21632:15.522335:2 4709:15.466025:2 3650:14.892809:2
+search	Psalm 119 verse 105	
+search	Romans chapter 8	
+search	Romans 8	
+search	Romans eight twenty eight	12050:18.566556:2 12447:18.566556:2 12068:17.618523:2 12436:17.618523:2 12442:17.618523:2
+search	Genesis 1 1 through 3	
+search	Matthew 5:3 to 12	
+search	Matthew 5:3 thru 5	
+search	Matthew 5:3–9	
+search	Philippians 4 v 6	
+search	Philippians 4, verses 6 to 7	
+search	Phil 4:13	
+search	second Timothy three sixteen and seventeen	9872:12.643556:2 10240:12.119962:2 20300:12.119962:2 21938:11.241204:2 10239:9.232907:2
+search	Jude 1:3	
+search	Jude three	
+search	John 1:1 and John 1:1 again	
+search	Job 38:4 is where God answers	12979:21.270109:2 13052:21.270109:2 13129:21.270109:2 13239:21.270109:2 13298:21.270109:2
+search	Mark my words, Acts 2:38	19502:15.775354:2 13278:14.695673:2 11926:10.335598:2 31042:8.439581:2
+search	Song of Solomon 2:4	17538:24.261982:2
+search	Revelation twenty one four	11033:17.885512:2 4480:16.370341:2 30793:15.957065:2 12443:15.534450:2 30772:14.828341:2
+search	Hebrews 11 1	
+search	Isaiah 40:31 or Isaiah 41:10	
+search	John 3:99 does not exist	
+search	Jonah 5:1 is not a chapter	
+search	three John 4	
+search	the constructor said John three sixteen	
+search	twenty one people read Luke 15	
+search	ninety nine sheep and one lost	25592:49.923165:4 23740:38.110059:3 23739:28.075169:3 23423:21.025335:2 421:20.468976:2
+search	Ezekiel 37 verse 4 through 14	
+search	Psalm 23 and Psalm 91:1	
+search	Genesis 50:26	
+search	I have been so stressed about money and paying the bills	23724:18.262188:2 2130:17.453565:2 2120:15.406969:2 12769:15.406969:2
+search	my dad passed away last week and I am grieving	24610:17.593332:2 23992:14.748616:2 24748:14.748616:2 25859:14.748616:2 15813:14.477301:2
+search	I can’t forgive him for what he did, the bitterness and resentment	
+search	feeling anxious and worried, so much anxiety	
+search	we are getting married next month, wedding plans	
+search	I feel lonely and alone	
+search	the Lord is my shepherd I shall not want he maketh me to lie down in green pastures	14237:46.694984:4 13842:23.756704:2 19570:17.913580:2 21327:17.320946:2 24446:16.477876:2
+search	for God so loved the world that he gave his only begotten son	26136:36.799231:4 30612:27.481039:3 26699:23.502814:3 30565:20.962528:2 26718:18.852349:2
+search	love is patient love is kind it does not envy it does not boast	29683:18.687801:2 28956:18.455326:2 17481:17.605209:2
+search	blessed are the poor in spirit for theirs is the kingdom of heaven	23237:59.977631:5 25166:26.530444:3 23244:25.410306:3 30939:16.989733:3 16166:15.409220:2
+search	the wages of sin is death but the gift of God is eternal life	28091:76.688026:6 28068:35.891654:4 30640:28.465385:3 26192:28.085644:3 28064:21.752706:3
+search	faith hope and charity but the greatest of these is charity	28678:52.092238:4 30736:18.145443:2 29167:18.082632:2 30173:18.082632:2 29701:17.341989:2
+search	hello how are you today the weather is fine	
+search		
+engine	0	0	open your Bibles to John 3:16	John 3:16|mentioned|Mentioned
+engine	0	10000	again John 3:16	
+engine	0	120001	John 3:16 one more time	John 3:16|mentioned|Mentioned
+engine	0	120002	and Romans 8:28 and Romans 8:28 and Jeremiah 29:11	Romans 8:28|mentioned|Mentioned ; Jeremiah 29:11|mentioned|Mentioned
+engine	0	180000	Psalm twenty three	Psalms 23:1-3|mentioned|Mentioned
+engine	1	0	I have been so stressed and anxious about money	Philippians 4:6-7|topic|Worry
+engine	1	5000	really anxious, worried about everything	
+engine	1	11000	still anxious honestly	
+engine	1	30000	my mom passed away and I am grieving	Matthew 5:4|topic|Grief
+engine	1	240000	anxious again today	Matthew 6:34|topic|Worry
+engine	1	480000	anxious again, so worried	1 Peter 5:7|topic|Worry
+engine	2	0	the Lord is my shepherd I shall not want	
+engine	2	5000	he maketh me to lie down in green pastures he leadeth me beside the still waters	Psalms 23:2|search|Shared words
+engine	2	30000	he restoreth my soul he leadeth me in the paths of righteousness for his name sake	
+engine	2	60000	yea though I walk through the valley of the shadow of death I will fear no evil for thou art with me	Isaiah 41:10|topic|Fear
+engine	2	90000	thy rod and thy staff they comfort me thou preparest a table before me in the presence of mine enemies	Matthew 5:44|topic|Conflict
+engine	2	120000	thou anointest my head with oil my cup runneth over surely goodness and mercy shall follow me	Romans 8:1|topic|Grace
+engine	3	0	segment 0 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	Ephesians 4:32|topic|Forgiveness
+engine	3	7000	segment 1 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	14000	segment 2 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	21000	and I worry so much, the anxiety is a lot	Philippians 4:6-7|topic|Worry
+engine	3	28000	segment 4 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	35000	like it says in Proverbs 3:5 trust in the Lord	Proverbs 3:5|mentioned|Mentioned
+engine	3	42000	segment 6 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	49000	segment 7 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	56000	segment 8 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	63000	segment 9 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	70000	segment 10 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	77000	segment 11 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	84000	segment 12 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	91000	segment 13 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	98000	and I worry so much, the anxiety is a lot	
+engine	3	105000	segment 15 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	112000	segment 16 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	119000	segment 17 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	126000	segment 18 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	133000	segment 19 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	140000	segment 20 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	147000	segment 21 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	154000	segment 22 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	161000	segment 23 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	168000	segment 24 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	175000	and I worry so much, the anxiety is a lot	
+engine	3	182000	segment 26 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	Matthew 6:14-15|topic|Forgiveness
+engine	3	189000	segment 27 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	196000	segment 28 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	203000	segment 29 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	210000	segment 30 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	217000	segment 31 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	224000	segment 32 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	231000	segment 33 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	238000	segment 34 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	245000	segment 35 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	252000	and I worry so much, the anxiety is a lot	Matthew 6:34|topic|Worry
+engine	3	259000	segment 37 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	266000	segment 38 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	273000	segment 39 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	280000	segment 40 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	287000	segment 41 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	294000	like it says in Proverbs 3:5 trust in the Lord	Proverbs 3:5|mentioned|Mentioned
+engine	3	301000	segment 43 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	308000	segment 44 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	315000	segment 45 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	322000	segment 46 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	329000	and I worry so much, the anxiety is a lot	
+engine	3	336000	segment 48 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	343000	segment 49 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	350000	segment 50 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	357000	segment 51 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	364000	segment 52 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	Colossians 3:13|topic|Forgiveness
+engine	3	371000	segment 53 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	378000	segment 54 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	385000	segment 55 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	392000	segment 56 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	399000	segment 57 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	406000	and I worry so much, the anxiety is a lot	
+engine	3	413000	segment 59 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	420000	segment 60 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	427000	segment 61 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	434000	segment 62 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	441000	segment 63 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	448000	segment 64 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	455000	segment 65 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	462000	segment 66 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	469000	segment 67 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	476000	segment 68 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	483000	and I worry so much, the anxiety is a lot	1 Peter 5:7|topic|Worry
+engine	3	490000	segment 70 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	497000	segment 71 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	504000	segment 72 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	511000	segment 73 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	518000	segment 74 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	525000	segment 75 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	532000	segment 76 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	539000	segment 77 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	546000	segment 78 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	1 John 1:9|topic|Forgiveness
+engine	3	553000	like it says in Proverbs 3:5 trust in the Lord	Proverbs 3:5|mentioned|Mentioned
+engine	3	560000	and I worry so much, the anxiety is a lot	
+engine	3	567000	segment 81 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	574000	segment 82 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	581000	segment 83 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	588000	segment 84 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	595000	segment 85 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	602000	segment 86 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	609000	segment 87 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	616000	segment 88 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	623000	segment 89 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	630000	segment 90 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	637000	and I worry so much, the anxiety is a lot	
+engine	3	644000	segment 92 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	651000	segment 93 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	658000	segment 94 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	665000	segment 95 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	672000	segment 96 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	679000	segment 97 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	686000	segment 98 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	693000	segment 99 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	700000	segment 100 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	707000	segment 101 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	714000	and I worry so much, the anxiety is a lot	Matthew 6:25-27|topic|Worry
+engine	3	721000	segment 103 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	728000	segment 104 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	Matthew 18:21-22|topic|Forgiveness
+engine	3	735000	segment 105 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	742000	segment 106 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	749000	segment 107 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	756000	segment 108 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	763000	segment 109 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	770000	segment 110 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	777000	segment 111 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	784000	segment 112 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	791000	and I worry so much, the anxiety is a lot	
+engine	3	798000	segment 114 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	805000	segment 115 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	812000	like it says in Proverbs 3:5 trust in the Lord	Proverbs 3:5|mentioned|Mentioned
+engine	3	819000	segment 117 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	826000	segment 118 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	833000	segment 119 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	840000	segment 120 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	847000	segment 121 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	854000	segment 122 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	861000	segment 123 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	868000	and I worry so much, the anxiety is a lot	
+engine	3	875000	segment 125 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	882000	segment 126 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	889000	segment 127 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	896000	segment 128 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	903000	segment 129 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	910000	segment 130 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	Ephesians 4:32|topic|Forgiveness
+engine	3	917000	segment 131 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	924000	segment 132 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	931000	segment 133 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	938000	segment 134 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	945000	and I worry so much, the anxiety is a lot	Philippians 4:6-7|topic|Worry
+engine	3	952000	segment 136 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	959000	segment 137 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	966000	segment 138 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	973000	segment 139 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	980000	segment 140 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	987000	segment 141 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	994000	segment 142 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1001000	segment 143 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1008000	segment 144 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1015000	segment 145 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1022000	and I worry so much, the anxiety is a lot	
+engine	3	1029000	segment 147 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1036000	segment 148 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1043000	segment 149 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1050000	segment 150 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1057000	segment 151 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1064000	segment 152 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1071000	like it says in Proverbs 3:5 trust in the Lord	Proverbs 3:5|mentioned|Mentioned
+engine	3	1078000	segment 154 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1085000	segment 155 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1092000	segment 156 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	Matthew 6:14-15|topic|Forgiveness
+engine	3	1099000	and I worry so much, the anxiety is a lot	
+engine	3	1106000	segment 158 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1113000	segment 159 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1120000	segment 160 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1127000	segment 161 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1134000	segment 162 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1141000	segment 163 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1148000	segment 164 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1155000	segment 165 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1162000	segment 166 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1169000	segment 167 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1176000	and I worry so much, the anxiety is a lot	Matthew 6:34|topic|Worry
+engine	3	1183000	segment 169 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1190000	segment 170 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1197000	segment 171 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1204000	segment 172 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1211000	segment 173 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1218000	segment 174 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1225000	segment 175 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1232000	segment 176 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1239000	segment 177 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1246000	segment 178 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1253000	and I worry so much, the anxiety is a lot	
+engine	3	1260000	segment 180 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1267000	segment 181 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1274000	segment 182 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	Colossians 3:13|topic|Forgiveness
+engine	3	1281000	segment 183 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1288000	segment 184 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1295000	segment 185 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1302000	segment 186 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1309000	segment 187 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1316000	segment 188 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1323000	segment 189 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1330000	like it says in Proverbs 3:5 trust in the Lord	Proverbs 3:5|mentioned|Mentioned
+engine	3	1337000	segment 191 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1344000	segment 192 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1351000	segment 193 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1358000	segment 194 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1365000	segment 195 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1372000	segment 196 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1379000	segment 197 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1386000	segment 198 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1393000	segment 199 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1400000	segment 200 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1407000	and I worry so much, the anxiety is a lot	1 Peter 5:7|topic|Worry
+engine	3	1414000	segment 202 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1421000	segment 203 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1428000	segment 204 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1435000	segment 205 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1442000	segment 206 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1449000	segment 207 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1456000	segment 208 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	1 John 1:9|topic|Forgiveness
+engine	3	1463000	segment 209 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1470000	segment 210 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1477000	segment 211 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1484000	and I worry so much, the anxiety is a lot	
+engine	3	1491000	segment 213 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1498000	segment 214 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1505000	segment 215 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1512000	segment 216 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1519000	segment 217 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1526000	segment 218 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1533000	segment 219 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1540000	segment 220 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1547000	segment 221 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1554000	segment 222 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1561000	and I worry so much, the anxiety is a lot	
+engine	3	1568000	segment 224 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1575000	segment 225 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1582000	segment 226 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1589000	like it says in Proverbs 3:5 trust in the Lord	Proverbs 3:5|mentioned|Mentioned
+engine	3	1596000	segment 228 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
+engine	3	1603000	segment 229 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	

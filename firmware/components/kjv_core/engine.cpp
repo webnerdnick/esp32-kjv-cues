@@ -1,0 +1,186 @@
+#include "kjv/engine.h"
+
+#include <algorithm>
+#include <limits>
+
+namespace kjv {
+
+namespace {
+
+constexpr int64_t kRepeatWindowMs = 15 * 60000;  // don't re-show a verse within this
+constexpr int64_t kMentionRepeatMs = 2 * 60000;  // ...unless someone cites it again after this
+constexpr int64_t kTopicCooldownMs = 3 * 60000;
+constexpr int64_t kLocalGapMs = 20000;
+constexpr int kSearchMinNewWords = 25;
+constexpr double kSearchMinScore = 25;
+constexpr size_t kSearchWindowWords = 50;
+constexpr int64_t kNever = std::numeric_limits<int64_t>::min() / 4;  // -Infinity
+
+bool is_space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'; }
+
+std::string trim(const std::string &s)
+{
+    size_t a = 0, b = s.size();
+    while (a < b && is_space(s[a])) a++;
+    while (b > a && is_space(s[b - 1])) b--;
+    return s.substr(a, b - a);
+}
+
+// split(/\s+/)
+std::vector<std::string> split_ws(const std::string &s)
+{
+    std::vector<std::string> out;
+    std::string cur;
+    size_t i = 0;
+    while (i < s.size()) {
+        if (is_space(s[i])) {
+            out.push_back(cur);
+            cur.clear();
+            while (i < s.size() && is_space(s[i])) i++;
+        } else {
+            cur += s[i++];
+        }
+    }
+    out.push_back(cur);
+    return out;
+}
+
+int count_words(const std::string &s)
+{
+    int n = 0;
+    bool in = false;
+    for (char c : s) {
+        if (!is_space(c) && !in) n++;
+        in = !is_space(c);
+    }
+    return n;
+}
+
+}  // namespace
+
+const char *source_name(Source s)
+{
+    switch (s) {
+    case Source::Mentioned: return "mentioned";
+    case Source::Topic: return "topic";
+    case Source::Search: return "search";
+    }
+    return "?";
+}
+
+Engine::Engine(const BibleData &data) : data_(data), refs_(data), last_local_at_(kNever) {}
+
+std::vector<Suggestion> Engine::add_final(const std::string &segment, int64_t now)
+{
+    const std::string text = trim(segment);
+    if (text.empty()) return {};
+    segments_.push_back(text);
+    if (segments_.size() > 200) segments_.erase(segments_.begin(), segments_.begin() + 100);
+    words_since_search_ += count_words(text);
+
+    std::vector<Suggestion> mentioned = from_mentions(text, now);
+    if (!mentioned.empty()) {
+        emit(mentioned, now);
+        return mentioned;
+    }
+
+    std::optional<Suggestion> local = from_topics(text, now);
+    if (!local) local = from_search(now);
+    if (!local) return {};
+    std::vector<Suggestion> out{*local};
+    emit(out, now);
+    return out;
+}
+
+std::string Engine::recent_transcript(size_t chars) const
+{
+    std::string out;
+    for (size_t i = segments_.size(); i-- > 0 && out.size() < chars;) {
+        out = out.empty() ? segments_[i] : segments_[i] + " " + out;
+    }
+    if (out.size() <= chars) return out;
+    out = out.substr(out.size() - chars);
+    // .replace(/^\S*\s/, ''): drop the partial first word and one space.
+    size_t i = 0;
+    while (i < out.size() && !is_space(out[i])) i++;
+    if (i < out.size()) out.erase(0, i + 1);
+    return out;
+}
+
+bool Engine::recently_shown(const VerseRef &ref, int64_t now, int64_t window) const
+{
+    const auto it = shown_at_.find(ref_key(ref));
+    return it != shown_at_.end() && now - it->second < window;
+}
+
+Suggestion Engine::make(Passage p, Source source, std::string reason, int64_t now)
+{
+    return Suggestion{next_id_++, std::move(p), source, std::move(reason), now};
+}
+
+std::vector<Suggestion> Engine::from_mentions(const std::string &text, int64_t now)
+{
+    std::vector<Suggestion> out;
+    for (const SpokenRef &sr : refs_.find(text)) {
+        std::optional<Passage> p = passage(data_, sr.ref);
+        if (!p || recently_shown(p->ref, now, kMentionRepeatMs)) continue;
+        const std::string key = ref_key(p->ref);
+        if (std::any_of(out.begin(), out.end(), [&](const Suggestion &s) { return ref_key(s.passage.ref) == key; })) {
+            continue;
+        }
+        out.push_back(make(std::move(*p), Source::Mentioned, "Mentioned", now));
+    }
+    return out;
+}
+
+std::optional<Suggestion> Engine::from_topics(const std::string &text, int64_t now)
+{
+    if (now - last_local_at_ < kLocalGapMs / 2) return std::nullopt;
+    for (const TopicHit &hit : match_topics(text, data_)) {
+        const auto last = topic_at_.find(hit.topic);
+        if (last != topic_at_.end() && now - last->second < kTopicCooldownMs) continue;
+        const TopicView topic = data_.topic(hit.topic);
+        for (uint32_t i = 0; i < topic.ref_count; i++) {
+            std::optional<Passage> p = passage(data_, data_.topic_ref(hit.topic, i));
+            if (!p || recently_shown(p->ref, now, kRepeatWindowMs)) continue;
+            topic_at_[hit.topic] = now;
+            last_local_at_ = now;
+            return make(std::move(*p), Source::Topic, std::string(topic.label), now);
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<Suggestion> Engine::from_search(int64_t now)
+{
+    if (words_since_search_ < kSearchMinNewWords || now - last_local_at_ < kLocalGapMs) return std::nullopt;
+    words_since_search_ = 0;
+    const std::vector<std::string> words = split_ws(recent_transcript(2000));
+    std::string window;
+    const size_t from = words.size() > kSearchWindowWords ? words.size() - kSearchWindowWords : 0;
+    for (size_t i = from; i < words.size(); i++) {
+        if (i > from) window += ' ';
+        window += words[i];
+    }
+    for (const SearchHit &hit : search(window, data_, 5, 3)) {
+        if (hit.score < kSearchMinScore) break;
+        const VerseRef ref = data_.ref_of(hit.verse);
+        if (recently_shown(ref, now, kRepeatWindowMs)) continue;
+        std::optional<Passage> p = passage(data_, ref);
+        if (!p) continue;
+        last_local_at_ = now;
+        return make(std::move(*p), Source::Search, "Shared words", now);
+    }
+    return std::nullopt;
+}
+
+void Engine::emit(const std::vector<Suggestion> &suggestions, int64_t now)
+{
+    for (const Suggestion &s : suggestions) {
+        shown_at_[ref_key(s.passage.ref)] = now;
+        history_.push_back(s);
+    }
+    while (history_.size() > 100) history_.pop_front();
+}
+
+}  // namespace kjv

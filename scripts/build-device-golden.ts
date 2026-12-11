@@ -13,12 +13,22 @@
 //   stem    word  stem
 //   terms   text  space-separated terms
 //   topic   index  id  label  trigger_count  first_trigger  book chapter verse end_verse
+//   digit   text  digitized
+//   refs    text  "book chapter verse end@index" joined by " | "
+//   topics  text  "topic_index:hits" joined by " "
+//   search  text  "verse_index:score(6dp):matched" joined by " "
+//   engine  scenario  ms  segment  "label|source|reason" joined by " ; "
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Kjv, parseRef } from '../src/bible/kjv'
+import { digitizeNumbers, findSpokenRefs } from '../src/bible/refs'
+import { VerseIndex } from '../src/bible/search'
+import { matchTopics } from '../src/bible/topics'
+import { SuggestionEngine, type Suggestion } from '../src/suggest/engine'
 import { STOPWORDS, stem, terms } from '../src/bible/text'
 import { TOPICS } from '../src/bible/topics'
+import { SCENARIOS, SPOKEN } from './device-golden-inputs'
 
 const OUT = resolve('firmware/data/golden.tsv')
 const kjv = new Kjv((JSON.parse(readFileSync(resolve('public/kjv.json'), 'utf8')) as { books: string[][][] }).books)
@@ -83,6 +93,34 @@ for (const t of [
 TOPICS.forEach((topic, i) => {
   const ref = kjv.normalize(parseRef(topic.refs[0])!)!
   row('topic', i, topic.id, topic.label, topic.triggers.length, topic.triggers[0], ref.book, ref.chapter, ref.verse, ref.endVerse ?? 0)
+})
+
+// ---- engine pieces ------------------------------------------------------------
+
+const refIndex = new Map(verses.map((v, i) => [`${v.book}:${v.chapter}:${v.verse}`, i]))
+const fmtRef = (r: { book: number; chapter: number; verse: number; endVerse?: number }) =>
+  `${r.book} ${r.chapter} ${r.verse} ${r.endVerse ?? 0}`
+
+for (const t of SPOKEN) row('digit', t, digitizeNumbers(t))
+for (const t of SPOKEN) row('refs', t, findSpokenRefs(t).map(s => `${fmtRef(s.ref)}@${s.index}`).join(' | '))
+for (const t of SPOKEN) row('topics', t, matchTopics(t).map(h => `${TOPICS.indexOf(h.topic)}:${h.hits}`).join(' '))
+
+const index = new VerseIndex(kjv)
+for (const t of SPOKEN) {
+  const hits = index.search(t, { limit: 5, minMatched: 2 })
+  row('search', t, hits.map(h => `${refIndex.get(`${h.ref.book}:${h.ref.chapter}:${h.ref.verse}`)}:${h.score.toFixed(6)}:${h.matched}`).join(' '))
+}
+
+SCENARIOS.forEach((steps, n) => {
+  let now = 0
+  let out: Suggestion[] = []
+  const engine = new SuggestionEngine({ kjv, index, onSuggest: s => (out = s), now: () => now })
+  for (const [ms, segment] of steps) {
+    now = ms
+    out = []
+    engine.addFinal(segment)
+    row('engine', n, ms, segment, out.map(s => `${s.passage.label}|${s.source}|${s.reason}`).join(' ; '))
+  }
 })
 
 writeFileSync(OUT, lines.join('\n') + '\n')

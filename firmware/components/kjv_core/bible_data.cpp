@@ -67,7 +67,6 @@ bool BibleData::open(const uint8_t *data, size_t size, std::string *error)
     size_ = file_size;
     section_count_ = rd32(data + 16);
     verse_count_ = rd32(data + 20);
-    memcpy(&avg_len_, data + 24, 4);
     if (kHeader + (size_t)section_count_ * 12 > size_) return fail("bad section directory");
     for (uint32_t i = 0; i < section_count_; i++) {
         const uint8_t *e = data_ + kHeader + i * 12;
@@ -102,6 +101,9 @@ bool BibleData::open(const uint8_t *data, size_t size, std::string *error)
     if (voff_.size != (verse_count_ + 1) * 4 || vlen_.size != verse_count_ * 2) {
         return fail("verse tables don't match verse count");
     }
+    uint64_t total = 0;
+    for (uint32_t i = 0; i < verse_count_; i++) total += u16(vlen_, i);
+    avg_len_ = verse_count_ ? (double)total / verse_count_ : 0;
     return true;
 }
 

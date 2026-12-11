@@ -3,7 +3,9 @@
 //
 //   npm run device-data && npm run device-golden && npm run test:device
 
+#include <algorithm>
 #include <cstdio>
+#include <memory>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -11,6 +13,9 @@
 #include <vector>
 
 #include "kjv/bible_data.h"
+#include "kjv/engine.h"
+#include "kjv/match.h"
+#include "kjv/refs.h"
 #include "kjv/text.h"
 
 namespace {
@@ -44,6 +49,12 @@ std::string join(const std::vector<std::string> &v)
     std::string s;
     for (size_t i = 0; i < v.size(); i++) s += (i ? " " : "") + v[i];
     return s;
+}
+
+std::string fmt_ref(const kjv::VerseRef &r)
+{
+    return std::to_string(r.book) + " " + std::to_string(r.chapter) + " " + std::to_string(r.verse) + " " +
+           std::to_string(r.end_verse);
 }
 
 std::vector<uint8_t> read_file(const char *path)
@@ -86,17 +97,21 @@ int main(int argc, char **argv)
         std::fprintf(stderr, "cannot open %s\n", golden);
         return 2;
     }
+    const kjv::RefFinder finder(data);
+    std::unique_ptr<kjv::Engine> engine;
+    std::string scenario;
+
     std::string line;
     while (std::getline(g, line)) {
         if (line.empty()) continue;
-        const auto f = split(line, '\t');
+        auto f = split(line, '\t');
+        f.resize(std::max<size_t>(f.size(), 8));  // trailing empty fields
         const std::string &kind = f[0];
         if (kind == "meta") {
             expect_eq(data.verse_count(), (uint32_t)std::stoul(f[1]), "verse count");
             expect_eq(data.term_count(), (uint32_t)std::stoul(f[2]), "term count");
             char buf[32];
             std::snprintf(buf, sizeof(buf), "%.6f", data.avg_len());
-            // f32 storage: compare to 4 decimals.
             expect_eq(std::string(buf).substr(0, 6), f[3].substr(0, 6), "avg len");
         } else if (kind == "verse") {
             const int b = std::stoi(f[1]), c = std::stoi(f[2]), v = std::stoi(f[3]);
@@ -135,6 +150,38 @@ int main(int argc, char **argv)
             const std::string got = std::to_string(r.book) + " " + std::to_string(r.chapter) + ":" +
                                     std::to_string(r.verse) + "-" + std::to_string(r.end_verse);
             expect_eq(got, want, "first ref " + f[2]);
+        } else if (kind == "digit") {
+            expect_eq(kjv::digitize_numbers(f[1]), f[2], "digitize: " + f[1]);
+        } else if (kind == "refs") {
+            std::string got;
+            for (const kjv::SpokenRef &r : finder.find(f[1])) {
+                got += (got.empty() ? "" : " | ") + fmt_ref(r.ref) + "@" + std::to_string(r.index);
+            }
+            expect_eq(got, f[2], "refs: " + f[1]);
+        } else if (kind == "topics") {
+            std::string got;
+            for (const kjv::TopicHit &h : kjv::match_topics(f[1], data)) {
+                got += (got.empty() ? "" : " ") + std::to_string(h.topic) + ":" + std::to_string(h.hits);
+            }
+            expect_eq(got, f[2], "topics: " + f[1]);
+        } else if (kind == "search") {
+            std::string got;
+            for (const kjv::SearchHit &h : kjv::search(f[1], data, 5, 2)) {
+                char buf[64];
+                std::snprintf(buf, sizeof(buf), "%u:%.6f:%d", (unsigned)h.verse, h.score, h.matched);
+                got += (got.empty() ? "" : " ") + std::string(buf);
+            }
+            expect_eq(got, f[2], "search: " + f[1]);
+        } else if (kind == "engine") {
+            if (!engine || scenario != f[1]) {
+                engine = std::make_unique<kjv::Engine>(data);
+                scenario = f[1];
+            }
+            std::string got;
+            for (const kjv::Suggestion &s : engine->add_final(f[3], std::stoll(f[2]))) {
+                got += (got.empty() ? "" : " ; ") + s.passage.label + "|" + kjv::source_name(s.source) + "|" + s.reason;
+            }
+            expect_eq(got, f[4], "engine " + f[1] + " @" + f[2] + ": " + f[3]);
         } else {
             std::fprintf(stderr, "unknown golden record: %s\n", kind.c_str());
             g_fail++;

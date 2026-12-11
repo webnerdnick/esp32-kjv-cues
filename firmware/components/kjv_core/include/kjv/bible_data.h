@@ -39,7 +39,8 @@ public:
     bool open(const uint8_t *data, size_t size, std::string *error);
 
     uint32_t verse_count() const { return verse_count_; }
-    float avg_len() const { return avg_len_; }
+    // Exact mean of verse_len(), computed in double like the TypeScript.
+    double avg_len() const { return avg_len_; }
 
     // Books / chapters / verses.
     static constexpr int kBooks = 66;
@@ -86,7 +87,7 @@ private:
     size_t size_ = 0;
     uint32_t section_count_ = 0;
     uint32_t verse_count_ = 0;
-    float avg_len_ = 0;
+    double avg_len_ = 0;
 
     Section book_, alia_, chap_, voff_, text_, vlen_, term_, pdoc_, ptf_, stop_, sufx_, topc_,
         trig_, tref_, strs_;
