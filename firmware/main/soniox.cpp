@@ -1,13 +1,18 @@
 #include "soniox.h"
 
+#include <atomic>
 #include <cctype>
 #include <cstring>
 
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
 #include "esp_log.h"
+#include "esp_heap_caps.h"
+#include "esp_timer.h"
 #include "esp_websocket_client.h"
+#include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/stream_buffer.h"
 #include "freertos/task.h"
 #include "live.h"
 
@@ -17,6 +22,12 @@ namespace {
 
 constexpr const char *kEndpoint = "wss://stt-rt.soniox.com/transcribe-websocket";
 constexpr int kMaxSegmentWords = 30;
+constexpr size_t kAudioBufferBytes = 16000 * 2 * 5;  // 5 s of 16 kHz s16 mono, in PSRAM
+constexpr size_t kSendChunkBytes = 3200;             // 100 ms
+constexpr int kSendTimeoutMs = 5000;
+
+StreamBufferHandle_t g_audio;
+std::atomic<uint32_t> g_dropped_chunks{0};
 
 const char *const kBookNames[] = {
     "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth",
@@ -236,6 +247,63 @@ void on_ws_event(void *, esp_event_base_t, int32_t id, void *event_data)
     }
 }
 
+// Drains the audio buffer onto the socket. A weak Wi-Fi link can stall a
+// write for a second or more; doing that here (not in the mic task) with a
+// generous timeout keeps the stream alive. Audio captured while reconnecting
+// is sent once the new session is configured; if the outage outlasts the
+// buffer, the oldest audio is discarded.
+void sender_task(void *)
+{
+    static uint8_t chunk[kSendChunkBytes];
+    size_t sent_bytes = 0;
+    int64_t window_start = esp_timer_get_time();
+    while (true) {
+        const int64_t now = esp_timer_get_time();
+        if (now - window_start >= 5000000) {
+            // One line of link health every 5 s.
+            wifi_ap_record_t ap = {};
+            const int rssi = esp_wifi_sta_get_ap_info(&ap) == ESP_OK ? ap.rssi : 0;
+            const size_t queued = g_audio ? xStreamBufferBytesAvailable(g_audio) : 0;
+            ESP_LOGI(TAG, "link: sent %.1f KB/s (need 31.3), queued %.1fs, dropped %u, rssi %d, "
+                     "internal free %u KB (largest %u KB)",
+                     sent_bytes / 1024.0 / ((now - window_start) / 1e6), queued / 32000.0,
+                     (unsigned)g_dropped_chunks.load(), rssi,
+                     (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                     (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024));
+            sent_bytes = 0;
+            window_start = now;
+        }
+        if (g_fatal && !g_stopped) {
+            // Can't stop the client from its own event handler; do it here.
+            g_stopped = true;
+            g_ready = false;
+            esp_websocket_client_stop(g_client);
+            ESP_LOGE(TAG, "stopped after a fatal error");
+        }
+        if (!g_audio || g_stopped) {
+            vTaskDelay(pdMS_TO_TICKS(200));
+            continue;
+        }
+        if (!g_ready || !esp_websocket_client_is_connected(g_client)) {
+            // Keep the most recent audio: discard from the front when nearly full.
+            while (xStreamBufferBytesAvailable(g_audio) > kAudioBufferBytes - 2 * kSendChunkBytes) {
+                xStreamBufferReceive(g_audio, chunk, kSendChunkBytes, 0);
+            }
+            vTaskDelay(pdMS_TO_TICKS(50));
+            continue;
+        }
+        const size_t n = xStreamBufferReceive(g_audio, chunk, kSendChunkBytes, pdMS_TO_TICKS(200));
+        if (n == 0) continue;
+        const int sent = esp_websocket_client_send_bin(g_client, reinterpret_cast<const char *>(chunk),
+                                                       n, pdMS_TO_TICKS(kSendTimeoutMs));
+        if (sent < 0) {
+            ESP_LOGW(TAG, "audio send failed after %d ms", kSendTimeoutMs);
+        } else {
+            sent_bytes += sent;
+        }
+    }
+}
+
 }  // namespace
 
 void soniox_start(const std::string &api_key, SegmentSink on_segment)
@@ -258,20 +326,20 @@ void soniox_start(const std::string &api_key, SegmentSink on_segment)
     esp_websocket_register_events(g_client, WEBSOCKET_EVENT_ANY, on_ws_event, nullptr);
     live_set_stt(SttState::Connecting, "Connecting to Soniox");
     esp_websocket_client_start(g_client);
+
+    xTaskCreatePinnedToCore(sender_task, "stt_send", 4096, nullptr, 5, nullptr, 1);
+    // Created last: soniox_send_pcm starts buffering once this is non-null.
+    g_audio = xStreamBufferCreateWithCaps(kAudioBufferBytes, 1, MALLOC_CAP_SPIRAM);
 }
 
 void soniox_send_pcm(const int16_t *samples, size_t count)
 {
-    if (!g_client || g_stopped) return;
-    if (g_fatal) {
-        // Can't stop the client from its own event handler; do it here.
-        g_stopped = true;
-        g_ready = false;
-        esp_websocket_client_stop(g_client);
-        ESP_LOGE(TAG, "stopped after a fatal error");
+    // Called from the mic task: never block on the network here.
+    if (!g_audio || g_stopped) return;
+    const size_t bytes = count * sizeof(int16_t);
+    if (xStreamBufferSpacesAvailable(g_audio) < bytes) {
+        g_dropped_chunks++;
         return;
     }
-    if (!g_ready || !esp_websocket_client_is_connected(g_client)) return;
-    esp_websocket_client_send_bin(g_client, reinterpret_cast<const char *>(samples),
-                                  count * sizeof(int16_t), pdMS_TO_TICKS(1000));
+    xStreamBufferSend(g_audio, samples, bytes, 0);
 }

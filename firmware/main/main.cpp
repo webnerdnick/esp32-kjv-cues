@@ -6,6 +6,7 @@
 
 #include "audio.h"
 #include "board.h"
+#include "display.h"
 #include "bsp/esp-bsp.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -41,14 +42,11 @@ void on_segment(const std::string &segment)
 
 void start_display()
 {
-    if (!bsp_display_start()) {
-        ESP_LOGE(TAG, "display start failed");
+    if (!display_start()) {
         return;
     }
-    bsp_display_brightness_set(60);
-
-    if (bsp_display_lock(0)) {
-        touch_cal_install(bsp_display_get_input_dev());
+    if (display_input() && bsp_display_lock(0)) {
+        touch_cal_install(display_input());
         bsp_display_unlock();
     }
 
