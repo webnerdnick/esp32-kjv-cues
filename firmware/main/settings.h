@@ -2,9 +2,9 @@
 
 #include <string>
 
-// Device settings. For now these come from main/secrets.h (gitignored; copy
-// secrets.h.example). A later phase replaces this with an on-device setup
-// portal that stores them in NVS.
+// Device settings: Wi-Fi and the Soniox key. Saved in NVS by the setup page
+// (portal.cpp). Builds made with main/secrets.h use it as a default until
+// something is saved on the device, or until the settings are reset.
 struct Settings {
     std::string wifi_ssid;
     std::string wifi_password;
@@ -12,3 +12,16 @@ struct Settings {
 };
 
 Settings settings_load();
+// Save all three (empty password = open network).
+bool settings_save(const Settings &s);
+// Forget everything, including the built-in secrets.h defaults; the next
+// boot starts setup.
+void settings_reset();
+
+// One-shot request to boot into setup (used when the saved Wi-Fi no longer
+// works, so changes can't be made over it).
+void settings_request_setup();
+bool settings_take_setup_request();
+
+// "...abcd": enough to recognise a key, never the key.
+std::string settings_key_hint(const std::string &key);

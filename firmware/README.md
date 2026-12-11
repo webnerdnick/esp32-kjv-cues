@@ -28,9 +28,22 @@ Each shell session:
 
 ## Settings
 
-Copy `main/secrets.h.example` to `main/secrets.h` (gitignored) and fill in
-your Wi-Fi network (2.4 GHz only) and Soniox API key. After editing it, touch
-`main/settings.cpp` so the next build picks the change up.
+Wi-Fi (2.4 GHz only) and the Soniox API key are set from a phone and saved
+on the device:
+
+- **First boot** (nothing saved): the screen shows a QR code to join the
+  device's own network, `KJV-Cues-XXXX`. The setup page opens on the phone
+  (or go to `http://192.168.4.1`). Saving tests the Wi-Fi first, then
+  restarts.
+- **Later:** open Settings (below) and tap **Change from phone**. Scan the QR
+  code from a phone on the same Wi-Fi and enter the PIN shown on the screen.
+  If the saved Wi-Fi isn't reachable, the button reads **Set up from phone**
+  and restarts into setup.
+- **Reset Wi-Fi & key** (tap twice) erases both and restarts into setup.
+
+For development, `main/secrets.h` (copy `main/secrets.h.example`; gitignored)
+supplies defaults until something is saved on the device or it is reset.
+After editing it, touch `main/settings.cpp` so the next build picks it up.
 
 ## Bible data
 
@@ -64,8 +77,11 @@ idf.py build
 
 ## Controls
 
-- **Listen / Stop** button on screen, or the side **BOOT** button. The device
-  starts paused; stopping disconnects from Soniox so no time is used.
+- **Listen / Stop** button on screen, or tap the side **BOOT** button. The
+  device starts paused; stopping disconnects from Soniox so no time is used.
+- **Settings:** swipe up from the bottom of the screen, or hold **BOOT** for
+  3 seconds. Swipe down or tap Back to close.
+- **Suggestions:** swipe left for older verses, right for newer.
 - Hold a finger on the screen while it boots to recalibrate touch.
 
 ## Flash from WSL

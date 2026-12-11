@@ -3,6 +3,9 @@
 // Boot: reset/scan the board, start the display, load (or run) touch
 // calibration, then show the live screen. Audio runs immediately so the
 // level meter works offline; Soniox starts once Wi-Fi is up.
+//
+// With no Wi-Fi saved (or after "Set up from phone"), it boots into setup
+// instead: its own Wi-Fi network and a setup page for a phone (portal.cpp).
 
 #include "audio.h"
 #include "bible.h"
@@ -16,11 +19,13 @@
 #include "freertos/task.h"
 #include "live.h"
 #include "nvs_flash.h"
+#include "portal.h"
 #include "settings.h"
 #include "soniox.h"
 #include "suggest.h"
 #include "touch_cal.h"
 #include "ui_live.h"
+#include "ui_settings.h"
 #include "wifi.h"
 
 static const char *TAG = "kjv";
@@ -47,7 +52,15 @@ void toggle_listening()
     soniox_set_listening(!soniox_is_listening());
 }
 
-void start_display()
+void open_settings()
+{
+    if (bsp_display_lock(0)) {
+        ui_settings_open();
+        bsp_display_unlock();
+    }
+}
+
+void start_display(void (*build)())
 {
     if (!display_start()) {
         return;
@@ -68,9 +81,9 @@ void start_display()
 
     if (bsp_display_lock(0)) {
         if (!have_cal || held) {
-            touch_cal_start(ui_live_build);
+            touch_cal_start(build);
         } else {
-            ui_live_build();
+            build();
         }
         bsp_display_unlock();
     }
@@ -85,7 +98,15 @@ extern "C" void app_main(void)
     live_init();
     board_log_system_info();
     board_init();
-    start_display();
+
+    const Settings settings = settings_load();
+    if (settings.wifi_ssid.empty() || settings_take_setup_request()) {
+        ESP_LOGI(TAG, "starting setup");
+        start_display(ui_setup_build);
+        portal_start_setup(settings);
+        return;
+    }
+    start_display(ui_live_build);
 
     if (const kjv::BibleData *bible = bible_open()) {
         suggest_start(*bible);
@@ -94,17 +115,13 @@ extern "C" void app_main(void)
     }
 
     audio_start(soniox_send_pcm);
-    button_start(toggle_listening);  // side BOOT button = Listen/Stop
+    // Side BOOT button: tap = Listen/Stop, hold 3 s = settings.
+    button_start(toggle_listening, open_settings);
 
-    const Settings settings = settings_load();
-    if (settings.wifi_ssid.empty()) {
-        live_set_net(NetState::Off, "No Wi-Fi settings (secrets.h)");
-        return;
-    }
     wifi_start(settings);
 
     if (settings.soniox_key.empty()) {
-        live_set_stt(SttState::Off, "No Soniox key (secrets.h)");
+        live_set_stt(SttState::Off, "No Soniox key: hold BOOT for settings");
         return;
     }
     while (!wifi_wait_connected(30000)) {

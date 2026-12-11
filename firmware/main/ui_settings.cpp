@@ -1,0 +1,290 @@
+#include "ui_settings.h"
+
+#include <string>
+
+#include "bsp/esp-bsp.h"
+#include "esp_system.h"
+#include "lvgl.h"
+#include "portal.h"
+#include "settings.h"
+#include "wifi.h"
+
+namespace {
+
+// Same safe insets as the main screen: invisible edge, rounded corners, and
+// touch that stops ~40 px from the bottom.
+constexpr int kSide = 20;
+constexpr int kTop = 18;
+constexpr int kButtonH = 52;
+constexpr int kButtonBottom = 48;
+constexpr int kQrSize = 170;
+
+constexpr uint32_t kGold = 0xF0C860;
+constexpr uint32_t kDim = 0x9A9A9A;
+
+lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, const char *text = "")
+{
+    lv_obj_t *l = lv_label_create(parent);
+    lv_obj_set_style_text_font(l, font, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+    lv_label_set_text(l, text);
+    return l;
+}
+
+lv_obj_t *button(lv_obj_t *parent, const char *text, uint32_t color, lv_event_cb_t cb)
+{
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_set_size(b, BSP_LCD_H_RES - 2 * kSide - 20, kButtonH);
+    lv_obj_set_style_radius(b, kButtonH / 2, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(color), 0);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *l = label(b, &lv_font_montserrat_20, 0xFFFFFF, text);
+    lv_obj_center(l);
+    return b;
+}
+
+lv_obj_t *qr(lv_obj_t *parent)
+{
+    lv_obj_t *q = lv_qrcode_create(parent);
+    lv_qrcode_set_size(q, kQrSize);
+    lv_qrcode_set_dark_color(q, lv_color_black());
+    lv_qrcode_set_light_color(q, lv_color_white());
+    // White border = quiet zone, so phone cameras pick it up on black.
+    lv_obj_set_style_border_color(q, lv_color_white(), 0);
+    lv_obj_set_style_border_width(q, 8, 0);
+    return q;
+}
+
+void set_qr(lv_obj_t *q, std::string &shown, const std::string &data)
+{
+    if (data == shown) return;
+    shown = data;
+    lv_qrcode_update(q, data.data(), data.size());
+}
+
+uint32_t state_color(PortalState s)
+{
+    switch (s) {
+    case PortalState::Done: return 0x80E080;
+    case PortalState::Failed: return 0xFF7060;
+    default: return 0xD0D0D0;
+    }
+}
+
+// ---- setup screen ------------------------------------------------------------------
+
+struct {
+    lv_obj_t *step;
+    lv_obj_t *qr;
+    std::string qr_data;
+    lv_obj_t *details;
+    lv_obj_t *status;
+} g_setup;
+
+void setup_refresh(lv_timer_t *)
+{
+    const PortalInfo p = portal_info();
+    const bool joined = p.clients > 0 || p.state != PortalState::Idle;
+    if (!joined) {
+        lv_label_set_text(g_setup.step, "1. On your phone, scan to join\nthe device's Wi-Fi");
+        set_qr(g_setup.qr, g_setup.qr_data, "WIFI:T:WPA;S:" + p.ap_ssid + ";P:" + p.ap_password + ";;");
+        lv_label_set_text_fmt(g_setup.details, "Network  %s\nPassword  %s", p.ap_ssid.c_str(),
+                              p.ap_password.c_str());
+    } else {
+        lv_label_set_text(g_setup.step, "2. The setup page should open.\nIf it doesn't, scan this:");
+        set_qr(g_setup.qr, g_setup.qr_data, p.url);
+        lv_label_set_text_fmt(g_setup.details, "or open  %s", p.url.c_str());
+    }
+    lv_label_set_text(g_setup.status, p.message.c_str());
+    lv_obj_set_style_text_color(g_setup.status, lv_color_hex(state_color(p.state)), 0);
+}
+
+// ---- settings screen ------------------------------------------------------------
+
+struct {
+    lv_obj_t *screen;
+    lv_obj_t *main_screen;
+    lv_obj_t *menu;    // info + buttons
+    lv_obj_t *phone;   // QR + PIN while the LAN page is up
+    lv_obj_t *qr;
+    std::string qr_data;
+    lv_obj_t *url;
+    lv_obj_t *pin;
+    lv_obj_t *status;
+    lv_obj_t *reset_label;
+    lv_timer_t *timer;
+    lv_timer_t *reset_timer;
+    bool reset_armed;
+} g_set;
+
+void settings_close()
+{
+    portal_stop();
+    if (g_set.timer) lv_timer_delete(g_set.timer);
+    if (g_set.reset_timer) lv_timer_delete(g_set.reset_timer);
+    lv_obj_t *old = g_set.screen;
+    lv_obj_t *main = g_set.main_screen;
+    g_set = {};
+    lv_screen_load(main);
+    lv_obj_delete(old);
+}
+
+void on_back(lv_event_t *)
+{
+    settings_close();
+}
+
+void settings_refresh(lv_timer_t *)
+{
+    const PortalInfo p = portal_info();
+    if (p.mode != PortalMode::Lan) return;
+    set_qr(g_set.qr, g_set.qr_data, p.url);
+    lv_label_set_text(g_set.url, p.url.c_str());
+    lv_label_set_text_fmt(g_set.pin, "PIN  %s", p.pin.c_str());
+    lv_label_set_text(g_set.status, p.message.c_str());
+    lv_obj_set_style_text_color(g_set.status, lv_color_hex(state_color(p.state)), 0);
+}
+
+void on_change(lv_event_t *)
+{
+    if (!wifi_connected()) {
+        // The saved Wi-Fi isn't working here: restart into setup mode.
+        settings_request_setup();
+        esp_restart();
+    }
+    if (!portal_start_lan(settings_load())) return;
+    lv_obj_set_hidden(g_set.menu, true);
+    lv_obj_set_hidden(g_set.phone, false);
+    settings_refresh(nullptr);
+    g_set.timer = lv_timer_create(settings_refresh, 300, nullptr);
+}
+
+void disarm_reset(lv_timer_t *)
+{
+    g_set.reset_armed = false;
+    g_set.reset_timer = nullptr;
+    lv_label_set_text(g_set.reset_label, "Reset Wi-Fi & key");
+}
+
+void on_reset(lv_event_t *)
+{
+    if (!g_set.reset_armed) {
+        // Two taps, so a stray touch can't wipe the settings.
+        g_set.reset_armed = true;
+        lv_label_set_text(g_set.reset_label, "Tap again to reset");
+        g_set.reset_timer = lv_timer_create(disarm_reset, 4000, nullptr);
+        lv_timer_set_repeat_count(g_set.reset_timer, 1);
+        return;
+    }
+    settings_reset();
+    esp_restart();
+}
+
+void on_settings_gesture(lv_event_t *)
+{
+    if (lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_BOTTOM) settings_close();
+}
+
+}  // namespace
+
+void ui_setup_build()
+{
+    lv_obj_t *scr = lv_screen_active();
+    lv_obj_clean(scr);
+    lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
+    lv_obj_set_scrollable(scr, false);
+
+    lv_obj_t *title = label(scr, &lv_font_montserrat_24, kGold, "Set up KJV Cues");
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, kTop + 4);
+
+    g_setup.step = label(scr, &lv_font_montserrat_14, 0xFFFFFF);
+    lv_obj_set_style_text_align(g_setup.step, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(g_setup.step, LV_ALIGN_TOP_MID, 0, kTop + 40);
+
+    g_setup.qr = qr(scr);
+    g_setup.qr_data.clear();
+    lv_obj_align(g_setup.qr, LV_ALIGN_TOP_MID, 0, kTop + 84);
+
+    g_setup.details = label(scr, &lv_font_montserrat_20, 0xFFFFFF);
+    lv_obj_set_style_text_align(g_setup.details, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(g_setup.details, LV_ALIGN_TOP_MID, 0, kTop + 84 + kQrSize + 26);
+
+    g_setup.status = label(scr, &lv_font_montserrat_14, 0xD0D0D0);
+    lv_obj_set_width(g_setup.status, BSP_LCD_H_RES - 2 * kSide);
+    lv_label_set_long_mode(g_setup.status, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(g_setup.status, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(g_setup.status, LV_ALIGN_BOTTOM_MID, 0, -kButtonBottom);
+
+    setup_refresh(nullptr);
+    lv_timer_create(setup_refresh, 300, nullptr);
+}
+
+bool ui_settings_is_open()
+{
+    return g_set.screen != nullptr;
+}
+
+void ui_settings_open()
+{
+    if (g_set.screen) return;
+    g_set.main_screen = lv_screen_active();
+    lv_obj_t *scr = g_set.screen = lv_obj_create(nullptr);
+    lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
+    lv_obj_set_scrollable(scr, false);
+    lv_obj_add_event_cb(scr, on_settings_gesture, LV_EVENT_GESTURE, nullptr);
+
+    lv_obj_t *title = label(scr, &lv_font_montserrat_24, kGold, "Settings");
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, kTop + 4);
+
+    lv_obj_t *back = button(scr, LV_SYMBOL_LEFT "  Back", 0x404040, on_back);
+    lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -kButtonBottom);
+
+    // Menu: what's set, and the two actions.
+    g_set.menu = lv_obj_create(scr);
+    lv_obj_remove_style_all(g_set.menu);
+    lv_obj_set_size(g_set.menu, BSP_LCD_H_RES, 300);
+    lv_obj_set_pos(g_set.menu, 0, kTop + 44);
+    lv_obj_set_scrollable(g_set.menu, false);
+
+    const Settings s = settings_load();
+    const std::string ip = wifi_ip();
+    lv_obj_t *info = label(g_set.menu, &lv_font_montserrat_14, kDim);
+    lv_obj_set_width(info, BSP_LCD_H_RES - 2 * kSide);
+    lv_label_set_long_mode(info, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(info, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_line_space(info, 4, 0);
+    lv_label_set_text_fmt(info, "Wi-Fi: %s%s%s\nSoniox key: %s", s.wifi_ssid.empty() ? "not set" : s.wifi_ssid.c_str(),
+                          ip.empty() ? " (not connected)" : "  ", ip.c_str(),
+                          settings_key_hint(s.soniox_key).c_str());
+    lv_obj_align(info, LV_ALIGN_TOP_MID, 0, 6);
+
+    lv_obj_t *change = button(g_set.menu, wifi_connected() ? "Change from phone" : "Set up from phone", 0x2E5E9E,
+                              on_change);
+    lv_obj_align(change, LV_ALIGN_TOP_MID, 0, 80);
+
+    lv_obj_t *reset = button(g_set.menu, "Reset Wi-Fi & key", 0x7A2828, on_reset);
+    lv_obj_align(reset, LV_ALIGN_TOP_MID, 0, 80 + kButtonH + 24);
+    g_set.reset_label = lv_obj_get_child(reset, 0);
+
+    // Phone panel: shown once the LAN page is up.
+    g_set.phone = lv_obj_create(scr);
+    lv_obj_remove_style_all(g_set.phone);
+    lv_obj_set_size(g_set.phone, BSP_LCD_H_RES, 300);
+    lv_obj_set_pos(g_set.phone, 0, kTop + 40);
+    lv_obj_set_scrollable(g_set.phone, false);
+    lv_obj_set_hidden(g_set.phone, true);
+
+    lv_obj_t *hint = label(g_set.phone, &lv_font_montserrat_14, kDim, "Scan on a phone on the same Wi-Fi:");
+    lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 0);
+    g_set.qr = qr(g_set.phone);
+    lv_obj_align(g_set.qr, LV_ALIGN_TOP_MID, 0, 24);
+    g_set.url = label(g_set.phone, &lv_font_montserrat_14, 0xFFFFFF);
+    lv_obj_align(g_set.url, LV_ALIGN_TOP_MID, 0, 24 + kQrSize + 22);
+    g_set.pin = label(g_set.phone, &lv_font_montserrat_24, kGold);
+    lv_obj_align(g_set.pin, LV_ALIGN_TOP_MID, 0, 24 + kQrSize + 44);
+    g_set.status = label(g_set.phone, &lv_font_montserrat_14, 0xD0D0D0);
+    lv_obj_align(g_set.status, LV_ALIGN_TOP_MID, 0, 24 + kQrSize + 76);
+
+    lv_screen_load(scr);
+}

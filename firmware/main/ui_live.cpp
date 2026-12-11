@@ -4,6 +4,7 @@
 #include "live.h"
 #include "soniox.h"
 #include "suggest.h"
+#include "ui_settings.h"
 #include "lvgl.h"
 
 namespace {
@@ -110,9 +111,24 @@ void show_suggestion()
     lv_obj_scroll_to_y(g_verse_box, 0, LV_ANIM_OFF);
 }
 
+// A swipe up that starts low on the screen (transcript strip / button)
+// opens settings. Higher up, vertical drags belong to the verse text.
+constexpr int kSwipeUpMinY = 230;  // where the finger is when LVGL reports it
+bool g_swiped;                     // this touch was a swipe, not a button tap
+
 void on_gesture(lv_event_t *)
 {
-    const lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
+    lv_indev_t *indev = lv_indev_active();
+    const lv_dir_t dir = lv_indev_get_gesture_dir(indev);
+    if (dir == LV_DIR_TOP) {
+        lv_point_t pt;
+        lv_indev_get_point(indev, &pt);
+        if (pt.y >= kSwipeUpMinY) {
+            g_swiped = true;
+            ui_settings_open();
+        }
+        return;
+    }
     const size_t n = g_suggestions.items.size();
     if (dir == LV_DIR_LEFT && g_index + 1 < n) {
         g_index++;  // older
@@ -139,8 +155,13 @@ uint32_t stt_color(SttState s)
     }
 }
 
-void on_button(lv_event_t *)
+void on_button(lv_event_t *e)
 {
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+        g_swiped = false;
+        return;
+    }
+    if (g_swiped) return;  // swiping up from the button opens settings, not Stop
     soniox_set_listening(!soniox_is_listening());
 }
 
@@ -305,6 +326,7 @@ void ui_live_build()
     lv_obj_set_style_shadow_width(g_button, 0, 0);
     lv_obj_align(g_button, LV_ALIGN_BOTTOM_MID, 0, -kButtonBottom);
     lv_obj_add_event_cb(g_button, on_button, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(g_button, on_button, LV_EVENT_PRESSED, nullptr);
     g_button_label = lv_label_create(g_button);
     lv_obj_set_style_text_font(g_button_label, &lv_font_montserrat_20, 0);
     lv_obj_set_style_text_color(g_button_label, lv_color_white(), 0);

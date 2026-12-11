@@ -1,6 +1,7 @@
 #include "settings.h"
 
 #include "esp_log.h"
+#include "nvs.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -18,11 +19,103 @@
 
 static const char *TAG = "settings";
 
+namespace {
+
+constexpr const char *kNamespace = "cfg";
+
+std::string get_str(nvs_handle_t h, const char *key)
+{
+    size_t len = 0;
+    if (nvs_get_str(h, key, nullptr, &len) != ESP_OK || len == 0) return {};
+    std::string s(len, '\0');
+    if (nvs_get_str(h, key, s.data(), &len) != ESP_OK) return {};
+    s.resize(len - 1);  // drop the terminator
+    return s;
+}
+
+void log_settings(const Settings &s, const char *source)
+{
+    // Never log secrets; just say what's present.
+    ESP_LOGI(TAG, "%s: wifi ssid: %s, soniox key: %s", source,
+             s.wifi_ssid.empty() ? "(none)" : s.wifi_ssid.c_str(), s.soniox_key.empty() ? "missing" : "set");
+}
+
+}  // namespace
+
 Settings settings_load()
 {
+    nvs_handle_t h;
+    bool reset = false;
+    if (nvs_open(kNamespace, NVS_READONLY, &h) == ESP_OK) {
+        Settings s{get_str(h, "ssid"), get_str(h, "pass"), get_str(h, "soniox")};
+        uint8_t flag = 0;
+        reset = nvs_get_u8(h, "reset", &flag) == ESP_OK && flag;
+        nvs_close(h);
+        if (!s.wifi_ssid.empty()) {
+            log_settings(s, "saved");
+            return s;
+        }
+    }
+    if (reset) {
+        log_settings({}, "reset");
+        return {};
+    }
     Settings s{KJV_WIFI_SSID, KJV_WIFI_PASSWORD, KJV_SONIOX_API_KEY};
-    // Never log secrets; just say what's present.
-    ESP_LOGI(TAG, "wifi ssid: %s, soniox key: %s", s.wifi_ssid.empty() ? "(none)" : s.wifi_ssid.c_str(),
-             s.soniox_key.empty() ? "missing" : "set");
+    log_settings(s, "built-in");
     return s;
+}
+
+bool settings_save(const Settings &s)
+{
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
+    bool ok = nvs_set_str(h, "ssid", s.wifi_ssid.c_str()) == ESP_OK &&
+              nvs_set_str(h, "pass", s.wifi_password.c_str()) == ESP_OK &&
+              nvs_set_str(h, "soniox", s.soniox_key.c_str()) == ESP_OK;
+    nvs_erase_key(h, "reset");
+    ok = ok && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    log_settings(s, ok ? "saved" : "save FAILED");
+    return ok;
+}
+
+void settings_reset()
+{
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_erase_all(h);
+    nvs_set_u8(h, "reset", 1);
+    nvs_commit(h);
+    nvs_close(h);
+    ESP_LOGI(TAG, "settings reset");
+}
+
+std::string settings_key_hint(const std::string &key)
+{
+    if (key.empty()) return "not set";
+    if (key.size() <= 8) return "set";
+    return "..." + key.substr(key.size() - 4);
+}
+
+void settings_request_setup()
+{
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_set_u8(h, "setup", 1);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+bool settings_take_setup_request()
+{
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
+    uint8_t flag = 0;
+    const bool set = nvs_get_u8(h, "setup", &flag) == ESP_OK && flag;
+    if (set) {
+        nvs_erase_key(h, "setup");
+        nvs_commit(h);
+    }
+    nvs_close(h);
+    return set;
 }
