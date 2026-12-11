@@ -294,11 +294,14 @@ std::vector<SpokenRef> RefFinder::find(std::string_view transcript) const
             const size_t a = alias_at(s, p, alias.text);
             if (a == std::string::npos) continue;
             const size_t b = ws_plus(s, a);
+            // CV and "chapter" allow a comma after the book: ,?\s+
+            const size_t b_comma = (a < s.size() && s[a] == ',') ? ws_plus(s, a + 1) : b;
             Match m{p, 0, alias.book, 0, -1, 0, false};
             std::optional<Match> result;
 
             if (kind == CV) {
-                // \s+(\d{1,3})\s*:\s*(\d{1,3})RANGE
+                // ,?\s+(\d{1,3})\s*:\s*(\d{1,3})RANGE
+                const size_t b = b_comma;
                 if (b == std::string::npos) continue;
                 for (int nc = digit_run(s, b); nc >= 1 && !result; nc--) {
                     const size_t c = ws_star(s, b + nc);
@@ -334,13 +337,13 @@ std::vector<SpokenRef> RefFinder::find(std::string_view transcript) const
                     }
                 }
             } else {
-                // \s+(?:chapter\s+)?(\d{1,3})(?:,?\s+(?:verses?|v\.?)\s+(\d{1,3})RANGE)?
+                // (?:,?\s+chapter\s+|\s+)(\d{1,3})(?:,?\s+(?:verses?|v\.?)\s+(\d{1,3})RANGE)?
                 // Nothing follows, so the first (greedy) way through succeeds.
-                if (b == std::string::npos) continue;
                 for (int with_chapter = 1; with_chapter >= 0 && !result; with_chapter--) {
-                    size_t c = b;
+                    size_t c = with_chapter ? b_comma : b;
+                    if (c == std::string::npos) continue;
                     if (with_chapter) {
-                        c = lit(s, b, "chapter");
+                        c = lit(s, c, "chapter");
                         if (c == std::string::npos) continue;
                         c = ws_plus(s, c);
                         if (c == std::string::npos) continue;

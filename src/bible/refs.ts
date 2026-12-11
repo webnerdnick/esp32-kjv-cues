@@ -111,14 +111,16 @@ const RANGE = String.raw`(?:\s*(?:-|–|to|through|thru)\s*(\d{1,3}))?`
 
 // Order matters: the most explicit form first.
 const PATTERNS: { re: RegExp; kind: 'cv' | 'chapterWord' | 'twoNumbers' | 'chapterOnly' }[] = [
-  // John 3:16, John 3:16-18
-  { re: new RegExp(String.raw`\b(${BOOK_PATTERN})\s+(\d{1,3})\s*:\s*(\d{1,3})${RANGE}`, 'gi'), kind: 'cv' },
+  // John 3:16, John 3:16-18, "Romans, 6:4" (speech-to-text often puts a comma after the book)
+  { re: new RegExp(String.raw`\b(${BOOK_PATTERN}),?\s+(\d{1,3})\s*:\s*(\d{1,3})${RANGE}`, 'gi'), kind: 'cv' },
   // John 3 16 (speech-to-text without the colon)
   { re: new RegExp(String.raw`\b(${BOOK_PATTERN})\s+(\d{1,3})\s+(\d{1,3})${RANGE}\b`, 'gi'), kind: 'twoNumbers' },
-  // Romans chapter 8 (verse 28) / Romans 8 verse 28 / verses 4 through 7 / Psalm 23
+  // Romans chapter 8 (verse 28) / Romans 8 verse 28 / verses 4 through 7 / Psalm 23 /
+  // "Romans, chapter 6, verse 4" (a comma after the book only before "chapter":
+  // "a Psalm, 23 times" isn't a reference)
   {
     re: new RegExp(
-      String.raw`\b(${BOOK_PATTERN})\s+(?:chapter\s+)?(\d{1,3})(?:,?\s+(?:verses?|v\.?)\s+(\d{1,3})${RANGE})?`,
+      String.raw`\b(${BOOK_PATTERN})(?:,?\s+chapter\s+|\s+)(\d{1,3})(?:,?\s+(?:verses?|v\.?)\s+(\d{1,3})${RANGE})?`,
       'gi',
     ),
     kind: 'chapterWord',

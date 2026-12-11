@@ -39,6 +39,13 @@ describe('findSpokenRefs', () => {
     expect(label(input)).toEqual(expected)
   })
 
+  it('allows a comma after the book, as speech-to-text writes pauses', () => {
+    const refs = (t: string) => findSpokenRefs(t).map(r => r.ref)
+    expect(refs('Romans, chapter six, verse four.')).toEqual([{ book: 44, chapter: 6, verse: 4, endVerse: undefined }])
+    expect(refs('Romans, 6:4')).toEqual([{ book: 44, chapter: 6, verse: 4, endVerse: undefined }])
+    expect(refs('I read a Psalm, 23 times')).toEqual([])
+  })
+
   it('ignores ordinary uses of book names', () => {
     expect(label('I got a new job 2 weeks ago')).toEqual([])
     expect(label('Mark 3 times on the calendar')).toEqual([])

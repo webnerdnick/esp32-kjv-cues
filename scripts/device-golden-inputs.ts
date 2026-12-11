@@ -40,6 +40,13 @@ export const SPOKEN: string[] = [
   'Ezekiel 37 verse 4 through 14',
   'Psalm 23 and Psalm 91:1',
   'Genesis 50:26',
+  // Speech-to-text puts a comma after the book when there's a pause.
+  'Romans, chapter six, verse four.',
+  'Romans, chapter 6.',
+  'Romans, 6:4',
+  'I read a Psalm, 23 times',
+  'Romans, 8 verse 28',
+  'Romans chapter six and verse four',
   'I have been so stressed about money and paying the bills',
   'my dad passed away last week and I am grieving',
   'I can’t forgive him for what he did, the bitterness and resentment',
