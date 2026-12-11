@@ -47,6 +47,7 @@ int g_shown_id = -1;
 uint32_t source_color(const std::string &source)
 {
     if (source == "mentioned") return 0x60B0FF;
+    if (source == "claude") return 0xB898FF;
     if (source == "topic") return 0xE0A040;
     return 0x80C080;  // search
 }
@@ -62,19 +63,19 @@ int32_t text_width(const std::string &text, const lv_font_t *font)
     return w;
 }
 
-// Largest font that shows the whole passage without scrolling. If even the
-// small one doesn't fit, use the medium one and let it scroll: scrolling is
-// needed either way, so keep it readable.
+// Largest font that shows the whole passage without scrolling, down to 18 px
+// (14 px was too small to glance at). Anything longer stays at 18 px and
+// scrolls.
 void fit_verse_font()
 {
-    static const lv_font_t *const kFonts[] = {&lv_font_montserrat_24, &lv_font_montserrat_20, &lv_font_montserrat_14};
+    static const lv_font_t *const kFonts[] = {&lv_font_montserrat_24, &lv_font_montserrat_20, &lv_font_montserrat_18};
     const int32_t room = lv_obj_get_content_height(g_verse_box);
     for (const lv_font_t *font : kFonts) {
         lv_obj_set_style_text_font(g_verse, font, 0);
         lv_obj_update_layout(g_verse);
         if (lv_obj_get_height(g_verse) <= room) return;
     }
-    lv_obj_set_style_text_font(g_verse, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(g_verse, &lv_font_montserrat_18, 0);
 }
 
 void show_suggestion()

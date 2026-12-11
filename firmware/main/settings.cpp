@@ -16,6 +16,9 @@
 #ifndef KJV_SONIOX_API_KEY
 #define KJV_SONIOX_API_KEY ""
 #endif
+#ifndef KJV_ANTHROPIC_API_KEY
+#define KJV_ANTHROPIC_API_KEY ""
+#endif
 
 static const char *TAG = "settings";
 
@@ -36,8 +39,9 @@ std::string get_str(nvs_handle_t h, const char *key)
 void log_settings(const Settings &s, const char *source)
 {
     // Never log secrets; just say what's present.
-    ESP_LOGI(TAG, "%s: wifi ssid: %s, soniox key: %s", source,
-             s.wifi_ssid.empty() ? "(none)" : s.wifi_ssid.c_str(), s.soniox_key.empty() ? "missing" : "set");
+    ESP_LOGI(TAG, "%s: wifi ssid: %s, soniox key: %s, anthropic key: %s", source,
+             s.wifi_ssid.empty() ? "(none)" : s.wifi_ssid.c_str(), s.soniox_key.empty() ? "missing" : "set",
+             s.anthropic_key.empty() ? "none" : "set");
 }
 
 }  // namespace
@@ -47,7 +51,7 @@ Settings settings_load()
     nvs_handle_t h;
     bool reset = false;
     if (nvs_open(kNamespace, NVS_READONLY, &h) == ESP_OK) {
-        Settings s{get_str(h, "ssid"), get_str(h, "pass"), get_str(h, "soniox")};
+        Settings s{get_str(h, "ssid"), get_str(h, "pass"), get_str(h, "soniox"), get_str(h, "anthropic")};
         uint8_t flag = 0;
         reset = nvs_get_u8(h, "reset", &flag) == ESP_OK && flag;
         nvs_close(h);
@@ -60,7 +64,7 @@ Settings settings_load()
         log_settings({}, "reset");
         return {};
     }
-    Settings s{KJV_WIFI_SSID, KJV_WIFI_PASSWORD, KJV_SONIOX_API_KEY};
+    Settings s{KJV_WIFI_SSID, KJV_WIFI_PASSWORD, KJV_SONIOX_API_KEY, KJV_ANTHROPIC_API_KEY};
     log_settings(s, "built-in");
     return s;
 }
@@ -71,7 +75,8 @@ bool settings_save(const Settings &s)
     if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
     bool ok = nvs_set_str(h, "ssid", s.wifi_ssid.c_str()) == ESP_OK &&
               nvs_set_str(h, "pass", s.wifi_password.c_str()) == ESP_OK &&
-              nvs_set_str(h, "soniox", s.soniox_key.c_str()) == ESP_OK;
+              nvs_set_str(h, "soniox", s.soniox_key.c_str()) == ESP_OK &&
+              nvs_set_str(h, "anthropic", s.anthropic_key.c_str()) == ESP_OK;
     nvs_erase_key(h, "reset");
     ok = ok && nvs_commit(h) == ESP_OK;
     nvs_close(h);
@@ -139,4 +144,25 @@ void settings_set_screen_sleep(bool on)
     nvs_commit(h);
     nvs_close(h);
     ESP_LOGI(TAG, "screen sleep %s", on ? "on" : "off");
+}
+
+bool settings_claude()
+{
+    nvs_handle_t h;
+    uint8_t on = 1;  // on once a key is added; the switch turns it off
+    if (nvs_open("prefs", NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, "claude", &on);
+        nvs_close(h);
+    }
+    return on;
+}
+
+void settings_set_claude(bool on)
+{
+    nvs_handle_t h;
+    if (nvs_open("prefs", NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_set_u8(h, "claude", on ? 1 : 0);
+    nvs_commit(h);
+    nvs_close(h);
+    ESP_LOGI(TAG, "claude suggestions %s", on ? "on" : "off");
 }

@@ -137,6 +137,10 @@ button:disabled{background:#444}
 <label>Soniox API key</label>
 <textarea id="key" name="key" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
 <div class="small" id="keyhint"></div>
+<label>Anthropic API key <span style="color:#777">(optional)</span></label>
+<textarea id="akey" name="akey" autocomplete="off" autocapitalize="off" spellcheck="false" style="height:70px"></textarea>
+<div class="small" id="akeyhint"></div>
+<div class="small" id="akeyrm" style="display:none"><label style="display:inline;margin:0"><input type="checkbox" name="akey_remove" value="1" style="width:auto"> remove the saved Anthropic key</label></div>
 <button id="save">Save</button>
 </form>
 <div id="msg"></div>
@@ -149,6 +153,8 @@ async function load(){
  info=await (await fetch('/info')).json();
  $('pinbox').style.display=info.need_pin?'block':'none';
  $('keyhint').textContent=info.key_hint?('Saved key: '+info.key_hint+'. Leave blank to keep it.'):'Paste the key from console.soniox.com.';
+ $('akeyhint').textContent=info.akey_hint?('Saved key: '+info.akey_hint+'. Leave blank to keep it.'):'For Claude suggestions (Haiku). From console.anthropic.com. Leave blank for offline suggestions only.';
+ $('akeyrm').style.display=info.akey_hint?'block':'none';
  const nets=await (await fetch('/scan')).json();const s=$('nets');s.innerHTML='';
  const names=nets.map(n=>n.ssid);if(info.ssid&&!names.includes(info.ssid))nets.unshift({ssid:info.ssid,rssi:null});
  for(const n of nets){const o=document.createElement('option');o.value=n.ssid;
@@ -184,7 +190,9 @@ esp_err_t info_get(httpd_req_t *req)
     const bool has_key = !g_current.soniox_key.empty();
     std::string j = "{\"ssid\":\"" + json_escape(g_current.wifi_ssid) + "\",\"has_password\":" +
                     (g_current.wifi_password.empty() ? "false" : "true") + ",\"key_hint\":\"" +
-                    (has_key ? json_escape(settings_key_hint(g_current.soniox_key)) : "") + "\",\"need_pin\":" +
+                    (has_key ? json_escape(settings_key_hint(g_current.soniox_key)) : "") + "\",\"akey_hint\":\"" +
+                    (g_current.anthropic_key.empty() ? "" : json_escape(settings_key_hint(g_current.anthropic_key))) +
+                    "\",\"need_pin\":" +
                     (g_info.mode == PortalMode::Lan ? "true" : "false") + "}";
     return send_json(req, j);
 }
@@ -282,6 +290,10 @@ esp_err_t save_post(httpd_req_t *req)
             next.wifi_password = g_current.wifi_password;
         }
         if (next.soniox_key.empty()) next.soniox_key = g_current.soniox_key;
+        next.anthropic_key = trim(form_field(body, "akey"));
+        if (next.anthropic_key.empty() && form_field(body, "akey_remove") != "1") {
+            next.anthropic_key = g_current.anthropic_key;
+        }
     }
     if (next.wifi_ssid.empty() || next.wifi_ssid.size() > 32) {
         return send_json(req, "{\"message\":\"Choose a Wi-Fi network.\"}", "400 Bad Request");

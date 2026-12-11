@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <memory>
+#include <optional>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -57,6 +58,11 @@ std::string fmt_ref(const kjv::VerseRef &r)
            std::to_string(r.end_verse);
 }
 
+bool kind_is(const std::vector<std::string> &f, const char *k)
+{
+    return !f.empty() && f[0] == k;
+}
+
 std::vector<uint8_t> read_file(const char *path)
 {
     std::ifstream f(path, std::ios::binary);
@@ -100,12 +106,19 @@ int main(int argc, char **argv)
     const kjv::RefFinder finder(data);
     std::unique_ptr<kjv::Engine> engine;
     std::string scenario;
+    std::unique_ptr<kjv::Engine> claude_engine;
+    std::string claude_scenario;
 
     std::string line;
     while (std::getline(g, line)) {
         if (line.empty()) continue;
         auto f = split(line, '\t');
         f.resize(std::max<size_t>(f.size(), 8));  // trailing empty fields
+        if (kind_is(f, "claude") && (claude_engine == nullptr || claude_scenario != f[1])) {
+            claude_engine = std::make_unique<kjv::Engine>(data);
+            claude_engine->set_claude(true);
+            claude_scenario = f[1];
+        }
         const std::string &kind = f[0];
         if (kind == "meta") {
             expect_eq(data.verse_count(), (uint32_t)std::stoul(f[1]), "verse count");
@@ -172,6 +185,41 @@ int main(int argc, char **argv)
                 got += (got.empty() ? "" : " ") + std::string(buf);
             }
             expect_eq(got, f[2], "search: " + f[1]);
+        } else if (kind == "parse") {
+            const std::optional<kjv::VerseRef> r = kjv::parse_ref(f[1], data);
+            expect_eq(r ? fmt_ref(*r) : std::string(), f[2], "parse: " + f[1]);
+        } else if (kind == "claude") {
+            const int64_t now = std::stoll(f[2]);
+            std::optional<kjv::ClaudeAsk> ask;
+            std::string got;
+            auto add = [&](const std::vector<kjv::Suggestion> &v) {
+                for (const kjv::Suggestion &s : v) {
+                    got += (got.empty() ? "" : " ; ") + s.passage.label + "|" + kjv::source_name(s.source) + "|" + s.reason;
+                }
+            };
+            add(claude_engine->add_final(f[3], now, &ask));
+            std::string asked;
+            if (ask) {
+                asked = ask->transcript + "|";
+                for (size_t i = 0; i < ask->shown.size(); i++) asked += (i ? ";" : "") + ask->shown[i];
+                if (f[4] == "!error") {
+                    claude_engine->claude_failed(now);
+                } else {
+                    std::vector<kjv::ClaudePick> picks;
+                    std::string rest = f[4];
+                    while (!rest.empty()) {
+                        const size_t cut = rest.find(";;");
+                        const std::string item = rest.substr(0, cut);
+                        const size_t bar = item.find('|');
+                        picks.push_back({item.substr(0, bar), item.substr(bar + 1)});
+                        rest = cut == std::string::npos ? "" : rest.substr(cut + 2);
+                    }
+                    add(claude_engine->claude_done(picks, now));
+                }
+            }
+            const std::string where = "claude " + f[1] + " @" + f[2];
+            expect_eq(asked, f[5], where + " ask");
+            expect_eq(got, f[6], where + " suggestions");
         } else if (kind == "engine") {
             if (!engine || scenario != f[1]) {
                 engine = std::make_unique<kjv::Engine>(data);

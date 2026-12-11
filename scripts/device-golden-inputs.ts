@@ -118,3 +118,56 @@ export const SCENARIOS: [number, string][][] = [
     [90_000, 'be careful for nothing but in every thing by prayer and supplication with thanksgiving'],
   ],
 ]
+
+// Written references, as Claude returns them (parseRef).
+export const WRITTEN: string[] = [
+  'Phil 4:6-7',
+  '1 John 1:9',
+  'First Corinthians 13:4',
+  'Psalm 23:1',
+  'Psalms 23',
+  'Song of Solomon 2:4',
+  'Rev. 22:21',
+  'II Kings 2:11',
+  'iii john 1:4',
+  'John 3:16–18',
+  '  John   3 : 16  ',
+  'Jhn 3:16',
+  'John 3:1600',
+  'John 1234:5',
+  'Genesis 1:1-',
+  '1 Cor 13:4 - 7',
+  'Gen 1:1a',
+  'Job 38:4',
+  'Ecc 3:1',
+  'Ecclesiastes 3:1-8',
+  '2nd Timothy 3:16',
+  'Matthew 5:3-12',
+]
+
+export type ScriptedReply = { reference: string; reason: string }[] | 'error' | undefined
+
+// Claude-mode scenarios: [ms, segment, what the fake Claude answers if asked].
+export const CLAUDE_SCENARIOS: [number, string, ScriptedReply][][] = [
+  [
+    [0, 'so we were talking about how hard it has been since my brother and I stopped speaking to each other', [
+      { reference: 'Matthew 5:24', reason: 'Reconcile with your brother first' },
+      { reference: 'Bogus 1:1', reason: 'Not a real book' },
+      { reference: 'Proverbs 18:19', reason: 'An offended brother' },
+    ]],
+    [5_000, 'turn to John 3:16', undefined],
+    [10_000, 'and I really want to fix things with him before the holidays come around this year honestly', undefined],
+    [25_000, 'he said he forgave me but I am not sure he meant it at all', [
+      { reference: 'Matthew 5:24', reason: 'Shown already' },
+      { reference: 'Ephesians 4:32', reason: 'Forgiving one another' },
+    ]],
+    [50_000, 'I keep worrying about money and the bills and whether we can pay rent this month or not', 'error'],
+    [55_000, 'still so anxious about money honestly', undefined],
+    [200_000, 'okay so anyway we should pray about all of this together tonight before we go to bed', [
+      { reference: 'Phil 4:6-7', reason: 'Pray instead of worrying' },
+      { reference: 'Psalm 119:1-20', reason: 'Too long a range' },
+    ]],
+    [230_000, 'what does it say in first Corinthians 13', undefined],
+    [260_000, 'yeah the weather is nice today and the kids are at school so we have some quiet time', []],
+  ],
+]

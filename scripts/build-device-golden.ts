@@ -18,6 +18,9 @@
 //   topics  text  "topic_index:hits" joined by " "
 //   search  text  "verse_index:score(6dp):matched" joined by " "
 //   engine  scenario  ms  segment  "label|source|reason" joined by " ; "
+//   parse   text  "book chapter verse end" or empty
+//   claude  scenario  ms  segment  reply ("ref|reason" joined by ";;", or "!error")
+//           ask ("transcript|shown;shown", empty if none)  suggestions as for engine
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -28,7 +31,7 @@ import { matchTopics } from '../src/bible/topics'
 import { SuggestionEngine, type Suggestion } from '../src/suggest/engine'
 import { STOPWORDS, stem, terms } from '../src/bible/text'
 import { TOPICS } from '../src/bible/topics'
-import { SCENARIOS, SPOKEN } from './device-golden-inputs'
+import { CLAUDE_SCENARIOS, SCENARIOS, SPOKEN, WRITTEN } from './device-golden-inputs'
 
 const OUT = resolve('firmware/data/golden.tsv')
 const kjv = new Kjv((JSON.parse(readFileSync(resolve('public/kjv.json'), 'utf8')) as { books: string[][][] }).books)
@@ -122,6 +125,46 @@ SCENARIOS.forEach((steps, n) => {
     row('engine', n, ms, segment, out.map(s => `${s.passage.label}|${s.source}|${s.reason}`).join(' ; '))
   }
 })
+
+for (const t of WRITTEN) {
+  const r = parseRef(t)
+  row('parse', t, r ? fmtRef(r) : '')
+}
+
+// Claude mode, with a scripted stand-in for Claude.
+const flush = () => new Promise(r => setTimeout(r, 0))
+for (const [n, steps] of CLAUDE_SCENARIOS.entries()) {
+  let now = 0
+  let out: Suggestion[] = []
+  let asked: { t: string; shown: string[] } | null = null
+  let reply: (typeof steps)[number][2]
+  const engine = new SuggestionEngine({
+    kjv,
+    index,
+    claude: {
+      suggest: (t, shown) => {
+        asked = { t, shown }
+        return reply === 'error' ? Promise.reject(new Error('scripted failure')) : Promise.resolve(reply ?? [])
+      },
+    },
+    claudeIntervalMs: 20_000,
+    onSuggest: s => out.push(...s),
+    onError: () => {},
+    now: () => now,
+  })
+  for (const [ms, segment, r] of steps) {
+    now = ms
+    out = []
+    asked = null
+    reply = r
+    engine.addFinal(segment)
+    await flush()
+    const replyText = r === 'error' ? '!error' : (r ?? []).map(p => `${p.reference}|${p.reason}`).join(';;')
+    const a = asked as { t: string; shown: string[] } | null
+    row('claude', n, ms, segment, replyText, a ? `${a.t}|${a.shown.join(';')}` : '',
+      out.map(s => `${s.passage.label}|${s.source}|${s.reason}`).join(' ; '))
+  }
+}
 
 writeFileSync(OUT, lines.join('\n') + '\n')
 console.log(`wrote ${OUT}: ${lines.length} records`)

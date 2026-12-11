@@ -21,8 +21,19 @@
 
 namespace kjv {
 
-enum class Source { Mentioned, Topic, Search };
-const char *source_name(Source s);  // "mentioned" / "topic" / "search"
+enum class Source { Mentioned, Claude, Topic, Search };
+const char *source_name(Source s);  // "mentioned" / "claude" / "topic" / "search"
+
+// Claude mode: the engine decides when to ask and what to keep; the caller
+// makes the request (it's slow and needs the network) and reports back.
+struct ClaudeAsk {
+    std::string transcript;          // recent transcript, ~1500 chars
+    std::vector<std::string> shown;  // labels already shown, oldest first
+};
+struct ClaudePick {
+    std::string reference;  // as Claude wrote it, e.g. "Philippians 4:6-7"
+    std::string reason;
+};
 
 struct Suggestion {
     int id;
@@ -37,8 +48,18 @@ public:
     explicit Engine(const BibleData &data);
 
     // Feed one committed segment at time now_ms; returns what to show (often
-    // nothing). Suggestions are also appended to history().
-    std::vector<Suggestion> add_final(const std::string &segment, int64_t now_ms);
+    // nothing). Suggestions are also appended to history(). In Claude mode,
+    // fills *ask when it's time to ask Claude; answer with claude_done() or
+    // claude_failed(). Until then no other ask is made.
+    std::vector<Suggestion> add_final(const std::string &segment, int64_t now_ms,
+                                      std::optional<ClaudeAsk> *ask = nullptr);
+
+    // Claude mode on/off. While on, Claude replaces topics and search, except
+    // for a couple of minutes after a failed request.
+    void set_claude(bool on);
+    bool claude() const { return claude_; }
+    std::vector<Suggestion> claude_done(const std::vector<ClaudePick> &picks, int64_t now_ms);
+    void claude_failed(int64_t now_ms);
 
     const std::deque<Suggestion> &history() const { return history_; }
 
@@ -64,6 +85,11 @@ private:
     int next_id_ = 1;
     int64_t last_local_at_;
     int words_since_search_ = 0;
+    bool claude_ = false;
+    bool claude_busy_ = false;
+    int words_since_claude_ = 0;
+    int64_t last_claude_at_;
+    int64_t claude_failed_at_;
 };
 
 }  // namespace kjv

@@ -672,3 +672,34 @@ engine	5	20000	in the beginning God created the heaven and the earth
 engine	5	40000	in the beginning God created the heaven and the earth	Genesis 1:1|search|Quoted
 engine	5	60000	so yeah the traffic was terrible this morning and I spilled coffee on my shirt	
 engine	5	90000	be careful for nothing but in every thing by prayer and supplication with thanksgiving	Philippians 4:6|search|Quoted
+parse	Phil 4:6-7	49 4 6 7
+parse	1 John 1:9	61 1 9 0
+parse	First Corinthians 13:4	45 13 4 0
+parse	Psalm 23:1	18 23 1 0
+parse	Psalms 23	
+parse	Song of Solomon 2:4	21 2 4 0
+parse	Rev. 22:21	65 22 21 0
+parse	II Kings 2:11	11 2 11 0
+parse	iii john 1:4	63 1 4 0
+parse	John 3:16–18	42 3 16 18
+parse	  John   3 : 16  	42 3 16 0
+parse	Jhn 3:16	
+parse	John 3:1600	
+parse	John 1234:5	
+parse	Genesis 1:1-	
+parse	1 Cor 13:4 - 7	45 13 4 7
+parse	Gen 1:1a	
+parse	Job 38:4	17 38 4 0
+parse	Ecc 3:1	
+parse	Ecclesiastes 3:1-8	20 3 1 8
+parse	2nd Timothy 3:16	54 3 16 0
+parse	Matthew 5:3-12	39 5 3 12
+claude	0	0	so we were talking about how hard it has been since my brother and I stopped speaking to each other	Matthew 5:24|Reconcile with your brother first;;Bogus 1:1|Not a real book;;Proverbs 18:19|An offended brother	so we were talking about how hard it has been since my brother and I stopped speaking to each other|	Matthew 5:24|claude|Reconcile with your brother first ; Proverbs 18:19|claude|An offended brother
+claude	0	5000	turn to John 3:16			John 3:16|mentioned|Mentioned
+claude	0	10000	and I really want to fix things with him before the holidays come around this year honestly			
+claude	0	25000	he said he forgave me but I am not sure he meant it at all	Matthew 5:24|Shown already;;Ephesians 4:32|Forgiving one another	so we were talking about how hard it has been since my brother and I stopped speaking to each other turn to John 3:16 and I really want to fix things with him before the holidays come around this year honestly he said he forgave me but I am not sure he meant it at all|Matthew 5:24;Proverbs 18:19;John 3:16	Ephesians 4:32|claude|Forgiving one another
+claude	0	50000	I keep worrying about money and the bills and whether we can pay rent this month or not	!error	so we were talking about how hard it has been since my brother and I stopped speaking to each other turn to John 3:16 and I really want to fix things with him before the holidays come around this year honestly he said he forgave me but I am not sure he meant it at all I keep worrying about money and the bills and whether we can pay rent this month or not|Matthew 5:24;Proverbs 18:19;John 3:16;Ephesians 4:32	
+claude	0	55000	still so anxious about money honestly			Philippians 4:6-7|topic|Worry
+claude	0	200000	okay so anyway we should pray about all of this together tonight before we go to bed	Phil 4:6-7|Pray instead of worrying;;Psalm 119:1-20|Too long a range	so we were talking about how hard it has been since my brother and I stopped speaking to each other turn to John 3:16 and I really want to fix things with him before the holidays come around this year honestly he said he forgave me but I am not sure he meant it at all I keep worrying about money and the bills and whether we can pay rent this month or not still so anxious about money honestly okay so anyway we should pray about all of this together tonight before we go to bed|Matthew 5:24;Proverbs 18:19;John 3:16;Ephesians 4:32;Philippians 4:6-7	Psalms 119:1-6|claude|Too long a range
+claude	0	230000	what does it say in first Corinthians 13			
+claude	0	260000	yeah the weather is nice today and the kids are at school so we have some quiet time		so we were talking about how hard it has been since my brother and I stopped speaking to each other turn to John 3:16 and I really want to fix things with him before the holidays come around this year honestly he said he forgave me but I am not sure he meant it at all I keep worrying about money and the bills and whether we can pay rent this month or not still so anxious about money honestly okay so anyway we should pray about all of this together tonight before we go to bed what does it say in first Corinthians 13 yeah the weather is nice today and the kids are at school so we have some quiet time|Matthew 5:24;Proverbs 18:19;John 3:16;Ephesians 4:32;Philippians 4:6-7;Psalms 119:1-6	

@@ -20,6 +20,11 @@ constexpr int kQuoteStrongMatched = 5;
 constexpr double kQuoteScore = 40;
 constexpr int kQuoteMatched = 4;
 constexpr double kQuoteLead = 1.6;
+// Claude: see CLAUDE_* in engine.ts.
+constexpr int kClaudeMinNewWords = 15;
+constexpr size_t kClaudeWindowChars = 1500;
+constexpr int64_t kClaudeRetryMs = 2 * 60000;  // offline fallback lasts this long after an error
+constexpr int64_t kClaudeIntervalMs = 20000;
 constexpr int64_t kNever = std::numeric_limits<int64_t>::min() / 4;  // -Infinity
 
 bool is_space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'; }
@@ -68,26 +73,78 @@ const char *source_name(Source s)
 {
     switch (s) {
     case Source::Mentioned: return "mentioned";
+    case Source::Claude: return "claude";
     case Source::Topic: return "topic";
     case Source::Search: return "search";
     }
     return "?";
 }
 
-Engine::Engine(const BibleData &data) : data_(data), refs_(data), last_local_at_(kNever) {}
-
-std::vector<Suggestion> Engine::add_final(const std::string &segment, int64_t now)
+Engine::Engine(const BibleData &data)
+    : data_(data), refs_(data), last_local_at_(kNever), last_claude_at_(kNever), claude_failed_at_(kNever)
 {
+}
+
+void Engine::set_claude(bool on)
+{
+    claude_ = on;
+    claude_failed_at_ = kNever;
+}
+
+std::vector<Suggestion> Engine::claude_done(const std::vector<ClaudePick> &picks, int64_t now)
+{
+    claude_busy_ = false;
+    std::vector<Suggestion> out;
+    for (const ClaudePick &pick : picks) {
+        // Drops anything that isn't a real KJV verse.
+        const std::optional<VerseRef> ref = parse_ref(pick.reference, data_);
+        std::optional<Passage> p = ref ? passage(data_, *ref) : std::nullopt;
+        if (!p || recently_shown(p->ref, now, kRepeatWindowMs)) continue;
+        out.push_back(make(std::move(*p), Source::Claude, pick.reason, now));
+    }
+    if (!out.empty()) emit(out, now);
+    return out;
+}
+
+void Engine::claude_failed(int64_t now)
+{
+    claude_busy_ = false;
+    claude_failed_at_ = now;  // fall back to offline matching rather than going silent
+}
+
+std::vector<Suggestion> Engine::add_final(const std::string &segment, int64_t now, std::optional<ClaudeAsk> *ask)
+{
+    if (ask) ask->reset();
     const std::string text = trim(segment);
     if (text.empty()) return {};
     segments_.push_back(text);
     if (segments_.size() > 200) segments_.erase(segments_.begin(), segments_.begin() + 100);
-    words_since_search_ += count_words(text);
+    const int words = count_words(text);
+    words_since_search_ += words;
+    words_since_claude_ += words;
 
     std::vector<Suggestion> mentioned = from_mentions(text, now);
     if (!mentioned.empty()) {
         emit(mentioned, now);
         return mentioned;
+    }
+
+    if (claude_ && now - claude_failed_at_ > kClaudeRetryMs) {
+        // maybeAskClaude()
+        if (claude_busy_ || words_since_claude_ < kClaudeMinNewWords || now - last_claude_at_ < kClaudeIntervalMs) {
+            return {};
+        }
+        claude_busy_ = true;
+        last_claude_at_ = now;
+        words_since_claude_ = 0;
+        if (ask) {
+            ClaudeAsk a;
+            a.transcript = recent_transcript(kClaudeWindowChars);
+            const size_t from = history_.size() > 12 ? history_.size() - 12 : 0;
+            for (size_t i = from; i < history_.size(); i++) a.shown.push_back(history_[i].passage.label);
+            *ask = std::move(a);
+        }
+        return {};
     }
 
     std::optional<Suggestion> local = from_quote(now);

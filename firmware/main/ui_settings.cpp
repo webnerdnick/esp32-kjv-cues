@@ -7,6 +7,7 @@
 #include "lvgl.h"
 #include "portal.h"
 #include "screen_sleep.h"
+#include "suggest.h"
 #include "settings.h"
 #include "wifi.h"
 
@@ -165,7 +166,7 @@ void disarm_reset(lv_timer_t *)
 {
     g_set.reset_armed = false;
     g_set.reset_timer = nullptr;
-    lv_label_set_text(g_set.reset_label, "Reset Wi-Fi & key");
+    lv_label_set_text(g_set.reset_label, "Reset Wi-Fi & keys");
 }
 
 void on_reset(lv_event_t *)
@@ -185,6 +186,32 @@ void on_reset(lv_event_t *)
 void on_sleep_switch(lv_event_t *e)
 {
     screen_sleep_set_enabled(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
+}
+
+void on_claude_switch(lv_event_t *e)
+{
+    suggest_set_claude(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
+}
+
+// A row with a title, a hint underneath and a switch on the right.
+lv_obj_t *switch_row(lv_obj_t *parent, int y, const char *title, const char *hint, bool on, lv_event_cb_t cb)
+{
+    lv_obj_t *row = lv_obj_create(parent);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, BSP_LCD_H_RES - 2 * kSide - 20, 44);
+    lv_obj_align(row, LV_ALIGN_TOP_MID, 0, y);
+    lv_obj_set_scrollable(row, false);
+    lv_obj_t *t = label(row, &lv_font_montserrat_20, 0xFFFFFF, title);
+    lv_obj_align(t, LV_ALIGN_LEFT_MID, 8, -9);
+    lv_obj_t *h = label(row, &lv_font_montserrat_14, kDim, hint);
+    lv_obj_align(h, LV_ALIGN_LEFT_MID, 8, 13);
+    lv_obj_t *sw = lv_switch_create(row);
+    lv_obj_set_size(sw, 64, 34);
+    lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
+    lv_obj_set_style_bg_color(sw, lv_color_hex(0x2E7D32), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+    if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, nullptr);
+    return sw;
 }
 
 void on_settings_gesture(lv_event_t *)
@@ -249,9 +276,11 @@ void ui_settings_open()
     // Menu: what's set, and the two actions.
     g_set.menu = lv_obj_create(scr);
     lv_obj_remove_style_all(g_set.menu);
-    lv_obj_set_size(g_set.menu, BSP_LCD_H_RES, 300);
+    // Ends above the Back button so it can't take its touches.
+    lv_obj_set_size(g_set.menu, BSP_LCD_H_RES, BSP_LCD_V_RES - kButtonBottom - kButtonH - 4 - (kTop + 44));
     lv_obj_set_pos(g_set.menu, 0, kTop + 44);
     lv_obj_set_scrollable(g_set.menu, false);
+    lv_obj_set_clickable(g_set.menu, false);
 
     const Settings s = settings_load();
     const std::string ip = wifi_ip();
@@ -260,42 +289,37 @@ void ui_settings_open()
     lv_label_set_long_mode(info, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_align(info, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_line_space(info, 4, 0);
-    lv_label_set_text_fmt(info, "Wi-Fi: %s%s%s\nSoniox key: %s", s.wifi_ssid.empty() ? "not set" : s.wifi_ssid.c_str(),
-                          ip.empty() ? " (not connected)" : "  ", ip.c_str(),
-                          settings_key_hint(s.soniox_key).c_str());
-    lv_obj_align(info, LV_ALIGN_TOP_MID, 0, 6);
+    lv_label_set_text_fmt(info, "Wi-Fi: %s%s%s\nSoniox key: %s\nAnthropic key: %s",
+                          s.wifi_ssid.empty() ? "not set" : s.wifi_ssid.c_str(), ip.empty() ? " (not connected)" : "  ",
+                          ip.c_str(), settings_key_hint(s.soniox_key).c_str(),
+                          s.anthropic_key.empty() ? "none" : settings_key_hint(s.anthropic_key).c_str());
+    lv_obj_align(info, LV_ALIGN_TOP_MID, 0, 0);
 
     lv_obj_t *change = button(g_set.menu, wifi_connected() ? "Change from phone" : "Set up from phone", 0x2E5E9E,
                               on_change);
-    lv_obj_align(change, LV_ALIGN_TOP_MID, 0, 80);
+    lv_obj_align(change, LV_ALIGN_TOP_MID, 0, 66);
 
-    lv_obj_t *reset = button(g_set.menu, "Reset Wi-Fi & key", 0x7A2828, on_reset);
-    lv_obj_align(reset, LV_ALIGN_TOP_MID, 0, 80 + kButtonH + 24);
+    lv_obj_t *reset = button(g_set.menu, "Reset Wi-Fi & keys", 0x7A2828, on_reset);
+    lv_obj_align(reset, LV_ALIGN_TOP_MID, 0, 66 + kButtonH + 10);
     g_set.reset_label = lv_obj_get_child(reset, 0);
 
-    // Screen sleep toggle.
-    lv_obj_t *row = lv_obj_create(g_set.menu);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, BSP_LCD_H_RES - 2 * kSide - 20, 44);
-    lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 80 + 2 * (kButtonH + 24) - 4);
-    lv_obj_set_scrollable(row, false);
-    lv_obj_t *sleep_label = label(row, &lv_font_montserrat_20, 0xFFFFFF, "Screen sleep");
-    lv_obj_align(sleep_label, LV_ALIGN_LEFT_MID, 8, -7);
-    lv_obj_t *sleep_hint = label(row, &lv_font_montserrat_14, kDim, "Off after 3 min idle");
-    lv_obj_align(sleep_hint, LV_ALIGN_LEFT_MID, 8, 14);
-    lv_obj_t *sw = lv_switch_create(row);
-    lv_obj_set_size(sw, 64, 34);
-    lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
-    lv_obj_set_style_bg_color(sw, lv_color_hex(0x2E7D32), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-    if (screen_sleep_enabled()) lv_obj_add_state(sw, LV_STATE_CHECKED);
-    lv_obj_add_event_cb(sw, on_sleep_switch, LV_EVENT_VALUE_CHANGED, nullptr);
+    switch_row(g_set.menu, 186, "Screen sleep", "Off after 3 min idle", screen_sleep_enabled(), on_sleep_switch);
+
+    const ClaudeState claude = suggest_claude_state();
+    const char *claude_hint = claude == ClaudeState::NoKey         ? "Add an Anthropic key from a phone"
+                              : claude == ClaudeState::KeyRejected ? "Key rejected: check it, then switch on"
+                                                                   : "Haiku picks verses by meaning";
+    lv_obj_t *claude_sw = switch_row(g_set.menu, 234, "Claude suggestions", claude_hint,
+                                     claude == ClaudeState::On, on_claude_switch);
+    if (claude == ClaudeState::NoKey) lv_obj_add_state(claude_sw, LV_STATE_DISABLED);
 
     // Phone panel: shown once the LAN page is up.
     g_set.phone = lv_obj_create(scr);
     lv_obj_remove_style_all(g_set.phone);
-    lv_obj_set_size(g_set.phone, BSP_LCD_H_RES, 300);
+    lv_obj_set_size(g_set.phone, BSP_LCD_H_RES, BSP_LCD_V_RES - kButtonBottom - kButtonH - 4 - (kTop + 40));
     lv_obj_set_pos(g_set.phone, 0, kTop + 40);
     lv_obj_set_scrollable(g_set.phone, false);
+    lv_obj_set_clickable(g_set.phone, false);
     lv_obj_set_hidden(g_set.phone, true);
 
     lv_obj_t *hint = label(g_set.phone, &lv_font_montserrat_14, kDim, "Scan on a phone on the same Wi-Fi:");

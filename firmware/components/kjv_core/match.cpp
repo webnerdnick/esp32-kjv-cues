@@ -59,6 +59,102 @@ std::optional<Passage> passage(const BibleData &data, const VerseRef &ref)
     return p;
 }
 
+int find_book(std::string_view name, const BibleData &data)
+{
+    // name.toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim()
+    std::string key;
+    bool space = false;
+    for (char c : name) {
+        if (c == '.') continue;
+        if (is_space(c)) {
+            space = true;
+            continue;
+        }
+        if (space && !key.empty()) key += ' ';
+        space = false;
+        key += lower(c);
+    }
+    auto lower_str = [](std::string_view v) {
+        std::string out;
+        for (char c : v) out += lower(c);
+        return out;
+    };
+    // bookAliases() is a Map filled book by book, so a later book wins a
+    // shared key: keep the last match.
+    static const char *const kOrd[3][4] = {
+        {"1", "1st", "first", "i"}, {"2", "2nd", "second", "ii"}, {"3", "3rd", "third", "iii"}};
+    int found = -1;
+    for (int b = 0; b < BibleData::kBooks; b++) {
+        const std::string_view bname = data.book_name(b);
+        const bool numbered = bname.size() > 2 && bname[0] >= '1' && bname[0] <= '3' && bname[1] == ' ';
+        for (uint32_t i = 0; i < data.alias_count(b); i++) {
+            const std::string_view alias = data.alias(b, i);
+            if (numbered) {
+                for (const char *ord : kOrd[bname[0] - '1']) {
+                    if (key == std::string(ord) + " " + std::string(alias)) found = b;
+                }
+            } else if (key == alias) {
+                found = b;
+            }
+        }
+        if (key == lower_str(bname) || key == lower_str(data.book_short(b))) found = b;
+    }
+    return found;
+}
+
+std::optional<VerseRef> parse_ref(std::string_view text, const BibleData &data)
+{
+    // /^\s*(.+?)\s+(\d{1,3})\s*:\s*(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?\s*$/
+    // The tail is fixed-shape, so parse it from the end.
+    size_t e = text.size();
+    auto skip_space_back = [&](size_t &p) {
+        while (p > 0 && is_space(text[p - 1])) p--;
+    };
+    auto digits_back = [&](size_t &p, int &value) {
+        size_t start = p;
+        while (start > 0 && text[start - 1] >= '0' && text[start - 1] <= '9') start--;
+        const size_t n = p - start;
+        if (n < 1 || n > 3) return false;
+        value = 0;
+        for (size_t i = start; i < p; i++) value = value * 10 + (text[i] - '0');
+        p = start;
+        return true;
+    };
+    skip_space_back(e);
+    int last = 0;
+    if (!digits_back(e, last)) return std::nullopt;
+    int end_verse = 0, verse = last;
+    // Optional "- N" / "\u2013 N" range.
+    size_t p = e;
+    skip_space_back(p);
+    bool dash = false;
+    if (p > 0 && text[p - 1] == '-') {
+        p -= 1;
+        dash = true;
+    } else if (p >= 3 && text.substr(p - 3, 3) == "\xE2\x80\x93") {
+        p -= 3;
+        dash = true;
+    }
+    if (dash) {
+        skip_space_back(p);
+        if (!digits_back(p, verse)) return std::nullopt;
+        end_verse = last;
+        e = p;
+    }
+    skip_space_back(e);
+    if (e == 0 || text[e - 1] != ':') return std::nullopt;
+    e--;
+    skip_space_back(e);
+    int chapter = 0;
+    if (!digits_back(e, chapter)) return std::nullopt;
+    // \s+ before the chapter, then at least one character of book name.
+    if (e == 0 || !is_space(text[e - 1])) return std::nullopt;
+    skip_space_back(e);
+    const int book = find_book(text.substr(0, e), data);
+    if (book < 0) return std::nullopt;
+    return VerseRef{(uint8_t)book, (uint16_t)chapter, (uint16_t)verse, (uint16_t)end_verse};
+}
+
 std::string ref_key(const VerseRef &ref)
 {
     std::string k = std::to_string(ref.book) + ":" + std::to_string(ref.chapter) + ":" +

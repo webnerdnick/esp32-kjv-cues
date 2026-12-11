@@ -153,7 +153,7 @@ extern "C" void app_main(void)
 
     // Load the Bible while the title is showing.
     if (const kjv::BibleData *bible = bible_open()) {
-        suggest_start(*bible);
+        suggest_start(*bible, settings.anthropic_key);
     } else {
         live_set_stt(SttState::Error, "Bible data missing: idf.py bible-flash");
     }

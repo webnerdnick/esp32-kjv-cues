@@ -1,7 +1,9 @@
 #pragma once
 
-// Runs the offline suggestion engine (kjv_core) on its own task. Soniox
-// segments are queued in; the UI polls the resulting list.
+// Runs the suggestion engine (kjv_core) on its own task. Soniox segments are
+// queued in; the UI polls the resulting list. With an Anthropic key and the
+// setting on, Claude requests run on a second task so spoken references
+// stay instant.
 
 #include <cstdint>
 #include <string>
@@ -14,12 +16,17 @@ struct ShownSuggestion {
     std::string label;        // "1 Corinthians 13:4-7"
     std::string short_label;  // "1 Cor 13:4-7"
     std::string text;    // verse text
-    std::string source;  // "mentioned" / "topic" / "search"
-    std::string reason;  // "Mentioned" / topic label / "Shared words"
+    std::string source;  // "mentioned" / "claude" / "topic" / "search"
+    std::string reason;  // "Mentioned" / Claude's reason / topic label / "Shared words"
 };
 
-// Start the engine task. `data` must outlive it.
-void suggest_start(const kjv::BibleData &data);
+// Start the engine task. `data` must outlive it. An empty key means no Claude.
+void suggest_start(const kjv::BibleData &data, const std::string &anthropic_key);
+
+enum class ClaudeState { NoKey, Off, On, KeyRejected };
+ClaudeState suggest_claude_state();
+// The settings switch (saved). Turning it on after a rejected key tries again.
+void suggest_set_claude(bool on);
 
 // Queue a committed transcript segment (any task). Dropped if not started.
 void suggest_feed(const std::string &segment);

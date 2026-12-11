@@ -30,6 +30,12 @@ std::optional<Passage> passage(const BibleData &data, const VerseRef &ref);
 // "book:chapter:verse[-end]", as refKey() in kjv.ts.
 std::string ref_key(const VerseRef &ref);
 
+// Written references, as parseRef()/findBook() in kjv.ts and books.ts:
+// "Phil 4:6-7", "1 John 1:9", "First Corinthians 13:4". Not validated
+// against the text; pass the result to passage().
+int find_book(std::string_view name, const BibleData &data);  // -1 if unknown
+std::optional<VerseRef> parse_ref(std::string_view text, const BibleData &data);
+
 // ---- topics ----------------------------------------------------------------------
 
 struct TopicHit {

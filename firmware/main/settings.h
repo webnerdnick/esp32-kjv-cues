@@ -9,10 +9,11 @@ struct Settings {
     std::string wifi_ssid;
     std::string wifi_password;
     std::string soniox_key;
+    std::string anthropic_key;  // optional: Claude suggestions
 };
 
 Settings settings_load();
-// Save all three (empty password = open network).
+// Save all of it (empty password = open network, empty Anthropic key = none).
 bool settings_save(const Settings &s);
 // Forget everything, including the built-in secrets.h defaults; the next
 // boot starts setup.
@@ -30,3 +31,7 @@ std::string settings_key_hint(const std::string &key);
 // listening. A display preference, so "Reset Wi-Fi & key" keeps it.
 bool settings_screen_sleep();
 void settings_set_screen_sleep(bool on);
+
+// Claude suggestions on/off (only matters when an Anthropic key is saved).
+bool settings_claude();
+void settings_set_claude(bool on);
