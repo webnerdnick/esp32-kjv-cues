@@ -21,5 +21,11 @@ void soniox_start(const std::string &api_key, SegmentSink on_segment);
 void soniox_set_listening(bool on);
 bool soniox_is_listening();
 
+// Pause on silence: while listening, end the session after a quiet stretch
+// and reconnect when voice returns. The last second before the voice is
+// buffered, so the first words aren't lost while reconnecting.
+void soniox_set_silence_pause(bool on);
+bool soniox_silence_pause();
+
 // Stream a chunk of 16 kHz mono s16le audio. Dropped while not connected.
 void soniox_send_pcm(const int16_t *samples, size_t count);

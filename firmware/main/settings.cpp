@@ -166,3 +166,24 @@ void settings_set_claude(bool on)
     nvs_close(h);
     ESP_LOGI(TAG, "claude suggestions %s", on ? "on" : "off");
 }
+
+bool settings_silence_pause()
+{
+    nvs_handle_t h;
+    uint8_t on = 1;  // default on: saves transcription time
+    if (nvs_open("prefs", NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, "silence", &on);
+        nvs_close(h);
+    }
+    return on;
+}
+
+void settings_set_silence_pause(bool on)
+{
+    nvs_handle_t h;
+    if (nvs_open("prefs", NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_set_u8(h, "silence", on ? 1 : 0);
+    nvs_commit(h);
+    nvs_close(h);
+    ESP_LOGI(TAG, "pause on silence %s", on ? "on" : "off");
+}

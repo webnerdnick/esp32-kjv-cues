@@ -35,3 +35,8 @@ void settings_set_screen_sleep(bool on);
 // Claude suggestions on/off (only matters when an Anthropic key is saved).
 bool settings_claude();
 void settings_set_claude(bool on);
+
+// Pause on silence: end the Soniox session after a quiet stretch while
+// listening, and reconnect when someone speaks (Soniox bills connected time).
+bool settings_silence_pause();
+void settings_set_silence_pause(bool on);

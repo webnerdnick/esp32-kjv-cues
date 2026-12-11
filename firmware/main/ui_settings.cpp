@@ -7,6 +7,7 @@
 #include "lvgl.h"
 #include "portal.h"
 #include "screen_sleep.h"
+#include "soniox.h"
 #include "suggest.h"
 #include "settings.h"
 #include "wifi.h"
@@ -33,10 +34,11 @@ lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, const c
     return l;
 }
 
-lv_obj_t *button(lv_obj_t *parent, const char *text, uint32_t color, lv_event_cb_t cb)
+lv_obj_t *button(lv_obj_t *parent, const char *text, uint32_t color, lv_event_cb_t cb,
+                 int width = BSP_LCD_H_RES - 2 * kSide - 20)
 {
     lv_obj_t *b = lv_button_create(parent);
-    lv_obj_set_size(b, BSP_LCD_H_RES - 2 * kSide - 20, kButtonH);
+    lv_obj_set_size(b, width, kButtonH);
     lv_obj_set_style_radius(b, kButtonH / 2, 0);
     lv_obj_set_style_shadow_width(b, 0, 0);
     lv_obj_set_style_bg_color(b, lv_color_hex(color), 0);
@@ -166,7 +168,7 @@ void disarm_reset(lv_timer_t *)
 {
     g_set.reset_armed = false;
     g_set.reset_timer = nullptr;
-    lv_label_set_text(g_set.reset_label, "Reset Wi-Fi & keys");
+    lv_label_set_text(g_set.reset_label, "Reset all");
 }
 
 void on_reset(lv_event_t *)
@@ -174,7 +176,7 @@ void on_reset(lv_event_t *)
     if (!g_set.reset_armed) {
         // Two taps, so a stray touch can't wipe the settings.
         g_set.reset_armed = true;
-        lv_label_set_text(g_set.reset_label, "Tap again to reset");
+        lv_label_set_text(g_set.reset_label, "Tap again");
         g_set.reset_timer = lv_timer_create(disarm_reset, 4000, nullptr);
         lv_timer_set_repeat_count(g_set.reset_timer, 1);
         return;
@@ -186,6 +188,13 @@ void on_reset(lv_event_t *)
 void on_sleep_switch(lv_event_t *e)
 {
     screen_sleep_set_enabled(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
+}
+
+void on_silence_switch(lv_event_t *e)
+{
+    const bool on = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
+    soniox_set_silence_pause(on);
+    settings_set_silence_pause(on);
 }
 
 void on_claude_switch(lv_event_t *e)
@@ -295,21 +304,25 @@ void ui_settings_open()
                           s.anthropic_key.empty() ? "none" : settings_key_hint(s.anthropic_key).c_str());
     lv_obj_align(info, LV_ALIGN_TOP_MID, 0, 0);
 
-    lv_obj_t *change = button(g_set.menu, wifi_connected() ? "Change from phone" : "Set up from phone", 0x2E5E9E,
-                              on_change);
-    lv_obj_align(change, LV_ALIGN_TOP_MID, 0, 66);
+    // Side by side, to leave room for the switches.
+    const int half = (BSP_LCD_H_RES - 2 * kSide - 30) / 2;
+    lv_obj_t *change = button(g_set.menu, "Phone setup", 0x2E5E9E, on_change, half);
+    lv_obj_align(change, LV_ALIGN_TOP_MID, -(half + 10) / 2, 66);
 
-    lv_obj_t *reset = button(g_set.menu, "Reset Wi-Fi & keys", 0x7A2828, on_reset);
-    lv_obj_align(reset, LV_ALIGN_TOP_MID, 0, 66 + kButtonH + 10);
+    lv_obj_t *reset = button(g_set.menu, "Reset all", 0x7A2828, on_reset, half);
+    lv_obj_align(reset, LV_ALIGN_TOP_MID, (half + 10) / 2, 66);
     g_set.reset_label = lv_obj_get_child(reset, 0);
 
-    switch_row(g_set.menu, 186, "Screen sleep", "Off after 3 min idle", screen_sleep_enabled(), on_sleep_switch);
+    constexpr int kRows = 66 + kButtonH + 10;
+    switch_row(g_set.menu, kRows, "Screen sleep", "Off after 3 min idle", screen_sleep_enabled(), on_sleep_switch);
+    switch_row(g_set.menu, kRows + 48, "Pause on silence", "Disconnects after 15 s quiet", soniox_silence_pause(),
+               on_silence_switch);
 
     const ClaudeState claude = suggest_claude_state();
     const char *claude_hint = claude == ClaudeState::NoKey         ? "Add an Anthropic key from a phone"
                               : claude == ClaudeState::KeyRejected ? "Key rejected: check it, then switch on"
                                                                    : "Haiku picks verses by meaning";
-    lv_obj_t *claude_sw = switch_row(g_set.menu, 234, "Claude suggestions", claude_hint,
+    lv_obj_t *claude_sw = switch_row(g_set.menu, kRows + 96, "Claude suggestions", claude_hint,
                                      claude == ClaudeState::On, on_claude_switch);
     if (claude == ClaudeState::NoKey) lv_obj_add_state(claude_sw, LV_STATE_DISABLED);
 

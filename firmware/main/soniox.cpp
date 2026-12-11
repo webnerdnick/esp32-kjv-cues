@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cctype>
+#include <cmath>
 #include <cstring>
 
 #include "cJSON.h"
@@ -26,6 +27,13 @@ constexpr size_t kAudioBufferBytes = 16000 * 2 * 5;  // 5 s of 16 kHz s16 mono, 
 constexpr size_t kSendChunkBytes = 3200;             // 100 ms
 constexpr int kSendTimeoutMs = 5000;
 
+// Pause on silence.
+constexpr int64_t kSilenceEndUs = 15 * 1000000LL;  // quiet this long ends the session
+constexpr size_t kPreRollBytes = 16000 * 2;          // 1 s kept while waiting for voice
+constexpr float kVoiceAboveFloorDb = 10.0f;          // a chunk this far above the floor is voice
+constexpr float kVoiceMinDb = -55.0f;                // ...and at least this loud
+constexpr int kWakeChunks = 3;                       // voiced chunks out of the last 5 to wake
+
 StreamBufferHandle_t g_audio;
 std::atomic<uint32_t> g_dropped_chunks{0};
 
@@ -49,6 +57,11 @@ volatile bool g_ready = false;  // config sent on the current connection
 volatile bool g_fatal = false;
 volatile bool g_finished = false;  // server acknowledged end of stream
 std::atomic<bool> g_want{false};   // user wants to listen (button)
+std::atomic<bool> g_silence_pause{true};
+std::atomic<int64_t> g_last_voice_us{0};  // last voiced chunk (or Listen press)
+std::atomic<bool> g_wake{false};          // speech started: reconnect if idle
+float g_floor_db = -60.0f;                // noise floor estimate (mic task only)
+uint8_t g_voiced_bits = 0;                // last 8 chunks, 1 = voiced (mic task only)
 
 std::string g_rx;       // reassembly buffer for fragmented frames
 std::string g_segment;  // committed, not yet handed on
@@ -253,7 +266,7 @@ void on_ws_event(void *, esp_event_base_t, int32_t id, void *event_data)
 // Graceful stop: send what's buffered, end the stream so Soniox finalizes the
 // last words, wait briefly for them, then disconnect. Nothing is billed while
 // stopped.
-void end_session(uint8_t *chunk)
+void end_session(uint8_t *chunk, bool idle)
 {
     if (g_ready && esp_websocket_client_is_connected(g_client)) {
         size_t n;
@@ -273,11 +286,56 @@ void end_session(uint8_t *chunk)
     }
     g_ready = false;
     esp_websocket_client_stop(g_client);
-    xStreamBufferReset(g_audio);
+    // When idle, audio keeps arriving as pre-roll for the next session.
+    if (!idle) xStreamBufferReset(g_audio);
     flush_segment();
     live_set_interim("");
-    live_set_stt(SttState::Off, "Paused");
-    ESP_LOGI(TAG, "listening stopped%s", g_finished ? "" : " (no final ack)");
+    live_set_stt(SttState::Off, idle ? "Waiting for speech" : "Paused");
+    ESP_LOGI(TAG, "%s%s", idle ? "quiet: session ended, waiting for speech" : "listening stopped",
+             g_finished ? "" : " (no final ack)");
+}
+
+// Wanted while the user is listening and, with pause on silence, someone
+// has spoken recently.
+bool session_wanted(int64_t now)
+{
+    if (!g_want) return false;
+    if (!g_silence_pause) return true;
+    return now - g_last_voice_us.load() < kSilenceEndUs;
+}
+
+// Voice activity from loudness against a tracked noise floor. The floor
+// follows quiet stretches down quickly and creeps up slowly, so a steady
+// background (fan, hum) becomes the floor but speech doesn't. Waking needs a
+// few voiced chunks close together, so a single knock doesn't reconnect;
+// any voiced chunk keeps an open session going.
+void detect_voice(const int16_t *samples, size_t count)
+{
+    double sum = 0;
+    for (size_t i = 0; i < count; i++) sum += (double)samples[i] * samples[i];
+    const float rms = sqrtf(sum / count);
+    const float db = rms > 0.5f ? 20.0f * log10f(rms / 32768.0f) : -90.0f;
+
+    if (db < g_floor_db) {
+        g_floor_db += (db - g_floor_db) * 0.3f;
+    } else {
+        g_floor_db += 0.01f;  // 6 dB a minute
+    }
+    g_floor_db = fminf(fmaxf(g_floor_db, -80.0f), -35.0f);
+
+    const bool voiced = db > g_floor_db + kVoiceAboveFloorDb && db > kVoiceMinDb;
+    g_voiced_bits = (uint8_t)((g_voiced_bits << 1) | (voiced ? 1 : 0));
+    if (!voiced) return;
+    const int recent = __builtin_popcount(g_voiced_bits & 0x1F);
+    const int64_t now = esp_timer_get_time();
+    if (now - g_last_voice_us.load() < kSilenceEndUs) {
+        g_last_voice_us = now;  // session open: any voice keeps it going
+    } else if (recent >= kWakeChunks) {
+        g_last_voice_us = now;
+        if (!g_wake.exchange(true)) {
+            ESP_LOGI(TAG, "voice: %.1f dBFS, floor %.1f dBFS", db, g_floor_db);
+        }
+    }
 }
 
 // Drains the audio buffer onto the socket. A weak Wi-Fi link can stall a
@@ -289,6 +347,7 @@ void sender_task(void *)
 {
     static uint8_t chunk[kSendChunkBytes];
     bool running = false;  // client started
+    bool idle = false;     // listening, but session ended for quiet
     size_t sent_bytes = 0;
     int64_t window_start = esp_timer_get_time();
     while (true) {
@@ -317,21 +376,39 @@ void sender_task(void *)
             live_set_listening(false);
             ESP_LOGE(TAG, "stopped after a fatal error");
         }
-        if (g_want && !running) {
+        const bool wanted = session_wanted(now);
+        if (wanted && !running) {
             g_fatal = false;
             g_finished = false;
-            xStreamBufferReset(g_audio);
-            live_set_stt(SttState::Connecting, "Connecting to Soniox");
+            // Coming back from quiet, the buffer holds the pre-roll: keep it.
+            if (!idle) xStreamBufferReset(g_audio);
+            live_set_stt(SttState::Connecting, idle ? "Voice: reconnecting" : "Connecting to Soniox");
             esp_websocket_client_start(g_client);
+            ESP_LOGI(TAG, "%s", idle ? "voice: starting a session" : "listening started");
+            idle = false;
+            g_wake = false;
             running = true;
             window_start = esp_timer_get_time();
             sent_bytes = 0;
-            ESP_LOGI(TAG, "listening started");
         }
-        if (!g_want && running) {
-            end_session(chunk);
+        if (!wanted && running) {
+            idle = g_want;
+            end_session(chunk, idle);
             running = false;
             continue;
+        }
+        if (idle && !g_want) {
+            // Stop pressed while waiting for speech.
+            idle = false;
+            xStreamBufferReset(g_audio);
+            live_set_stt(SttState::Off, "Paused");
+            ESP_LOGI(TAG, "listening stopped");
+        }
+        if (idle) {
+            // Keep only the newest second, ready to send when voice returns.
+            while (xStreamBufferBytesAvailable(g_audio) > kPreRollBytes) {
+                xStreamBufferReceive(g_audio, chunk, kSendChunkBytes, 0);
+            }
         }
         if (!running) {
             vTaskDelay(pdMS_TO_TICKS(100));
@@ -387,6 +464,8 @@ void soniox_start(const std::string &api_key, SegmentSink on_segment)
 
 void soniox_set_listening(bool on)
 {
+    // Pressing Listen counts as voice, so a session starts right away.
+    if (on) g_last_voice_us = esp_timer_get_time();
     g_want = on;
     live_set_listening(on);
     if (on && !g_client) {
@@ -399,10 +478,23 @@ bool soniox_is_listening()
     return g_want;
 }
 
+void soniox_set_silence_pause(bool on)
+{
+    // Turning it off mid-silence reconnects at once.
+    g_last_voice_us = esp_timer_get_time();
+    g_silence_pause = on;
+}
+
+bool soniox_silence_pause()
+{
+    return g_silence_pause;
+}
+
 void soniox_send_pcm(const int16_t *samples, size_t count)
 {
     // Called from the mic task: never block on the network here.
     if (!g_audio || !g_want) return;
+    detect_voice(samples, count);
     const size_t bytes = count * sizeof(int16_t);
     if (xStreamBufferSpacesAvailable(g_audio) < bytes) {
         g_dropped_chunks++;

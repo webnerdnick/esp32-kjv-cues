@@ -172,6 +172,7 @@ extern "C" void app_main(void)
     while (!wifi_wait_connected(30000)) {
         ESP_LOGW(TAG, "still waiting for Wi-Fi");
     }
+    soniox_set_silence_pause(settings_silence_pause());
     soniox_start(settings.soniox_key, on_segment);
 
     ESP_LOGI(TAG, "free internal: %u KB, free psram: %u KB",
