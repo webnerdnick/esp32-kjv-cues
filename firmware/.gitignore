@@ -3,3 +3,5 @@ managed_components/
 sdkconfig
 sdkconfig.old
 main/secrets.h
+data/*.bin
+build_host/

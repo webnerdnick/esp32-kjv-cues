@@ -5,6 +5,7 @@
 // level meter works offline; Soniox starts once Wi-Fi is up.
 
 #include "audio.h"
+#include "bible.h"
 #include "board.h"
 #include "button.h"
 #include "display.h"
@@ -85,6 +86,10 @@ extern "C" void app_main(void)
     board_log_system_info();
     board_init();
     start_display();
+
+    if (!bible_open()) {
+        live_set_stt(SttState::Error, "Bible data missing: idf.py bible-flash");
+    }
 
     audio_start(soniox_send_pcm);
     button_start(toggle_listening);  // side BOOT button = Listen/Stop

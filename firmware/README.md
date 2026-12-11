@@ -26,6 +26,34 @@ Each shell session:
 . ~/esp/esp-idf/export.sh
 ```
 
+## Settings
+
+Copy `main/secrets.h.example` to `main/secrets.h` (gitignored) and fill in
+your Wi-Fi network (2.4 GHz only) and Soniox API key. After editing it, touch
+`main/settings.cpp` so the next build picks the change up.
+
+## Bible data
+
+The verse text, search index and topics live in one file, `data/kjv.bin`,
+generated from the TypeScript sources at the repo root so the device and the
+G2 app search identically:
+
+```sh
+npm ci                  # repo root, first time
+npm run kjv             # only if public/kjv.json is missing
+npm run device-data     # -> firmware/data/kjv.bin (~5 MB)
+npm run device-golden   # -> firmware/data/golden.tsv (test vectors)
+npm run test:device     # C++ core vs. the TypeScript output, on the PC
+```
+
+Flash it separately (only needed when the data changes; ~25 s):
+
+```sh
+cd firmware
+idf.py reconfigure                      # once, after kjv.bin first exists
+idf.py -p /dev/ttyACM0 bible-flash
+```
+
 ## Build
 
 ```sh
@@ -33,6 +61,12 @@ cd firmware
 idf.py set-target esp32s3   # first time only
 idf.py build
 ```
+
+## Controls
+
+- **Listen / Stop** button on screen, or the side **BOOT** button. The device
+  starts paused; stopping disconnects from Soniox so no time is used.
+- Hold a finger on the screen while it boots to recalibrate touch.
 
 ## Flash from WSL
 

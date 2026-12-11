@@ -1,7 +1,7 @@
 // Tokenizing and stemming shared by the verse index and the transcript side,
 // so "loveth", "loved" and "loving" all meet at the same stem.
 
-const SUFFIXES = ['eth', 'est', 'ing', 'edst', 'ed', 'es', 's']
+export const SUFFIXES = ['eth', 'est', 'ing', 'edst', 'ed', 'es', 's']
 
 export function stem(word: string): string {
   let w = word
@@ -20,7 +20,7 @@ export function stem(word: string): string {
 }
 
 // Function words in both modern speech and KJV English, plus conversational filler.
-const STOPWORDS = new Set(
+export const STOPWORDS = new Set(
   `a about above after again against all also am an and any are aren as at be because been before being
   below between both but by can could did didn do does doesn doing don down during each even ever every few for
   from further get gets getting got gonna gotta had has have having he her here hers herself him himself his how

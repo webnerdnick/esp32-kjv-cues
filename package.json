@@ -10,7 +10,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "pack": "npm run build && evenhub pack app.json dist -o kjv-cues.ehpk",
-    "simulate": "evenhub-simulator http://localhost:5173"
+    "simulate": "evenhub-simulator http://localhost:5173",
+    "device-data": "tsx scripts/build-device-data.ts",
+    "device-golden": "tsx scripts/build-device-golden.ts",
+    "test:device": "firmware/host_test/run.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",
@@ -23,6 +26,7 @@
     "@evenrealities/evenhub-simulator": "^0.9.5",
     "@types/node": "^26.6.5",
     "jsdom": "^29.1.1",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^8.3.4",
     "vitest": "^5.0.5"
