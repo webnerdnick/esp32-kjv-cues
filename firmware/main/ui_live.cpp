@@ -37,6 +37,11 @@ lv_obj_t *g_ref;
 lv_obj_t *g_reason;
 lv_obj_t *g_position;
 lv_obj_t *g_verse_box;
+lv_obj_t *g_strip;       // transcript strip
+lv_obj_t *g_strip_rule;  // line above it
+int g_card_h;            // card height with the strip showing
+int g_card_h_tall;       // card height reaching down over the strip
+constexpr int kVerseTop = 36;
 lv_obj_t *g_verse;
 lv_obj_t *g_empty;
 SuggestSnapshot g_suggestions;
@@ -63,19 +68,30 @@ int32_t text_width(const std::string &text, const lv_font_t *font)
     return w;
 }
 
-// Largest font that shows the whole passage without scrolling, down to 18 px
-// (14 px was too small to glance at). Anything longer stays at 18 px and
-// scrolls.
+void set_card_height(int h)
+{
+    lv_obj_set_height(g_card, h);
+    lv_obj_set_height(g_verse_box, h - kVerseTop);
+    lv_obj_update_layout(g_card);
+}
+
+// Largest font that shows the whole passage without scrolling, down to
+// 20 px (smaller is hard to read at a glance). If 20 px doesn't fit, the
+// card grows down over the transcript strip; anything still longer scrolls.
 void fit_verse_font()
 {
-    static const lv_font_t *const kFonts[] = {&lv_font_montserrat_24, &lv_font_montserrat_20, &lv_font_montserrat_18};
-    const int32_t room = lv_obj_get_content_height(g_verse_box);
+    set_card_height(g_card_h);
+    lv_obj_set_hidden(g_strip, false);
+    lv_obj_set_hidden(g_strip_rule, false);
+    static const lv_font_t *const kFonts[] = {&lv_font_montserrat_24, &lv_font_montserrat_20};
     for (const lv_font_t *font : kFonts) {
         lv_obj_set_style_text_font(g_verse, font, 0);
         lv_obj_update_layout(g_verse);
-        if (lv_obj_get_height(g_verse) <= room) return;
+        if (lv_obj_get_height(g_verse) <= lv_obj_get_content_height(g_verse_box)) return;
     }
-    lv_obj_set_style_text_font(g_verse, &lv_font_montserrat_18, 0);
+    lv_obj_set_hidden(g_strip, true);
+    lv_obj_set_hidden(g_strip_rule, true);
+    set_card_height(g_card_h_tall);
 }
 
 void show_suggestion()
@@ -249,6 +265,8 @@ void ui_live_build()
     lv_obj_remove_style_all(g_card);
     lv_obj_set_pos(g_card, kSide, card_top);
     lv_obj_set_size(g_card, card_w, card_h);
+    g_card_h = card_h;
+    g_card_h_tall = strip_top + strip_h - card_top;
     lv_obj_set_scrollable(g_card, false);
 
     // Header row: reference (gold), reason (coloured by source, truncated
@@ -281,7 +299,6 @@ void ui_live_build()
 
     g_verse_box = lv_obj_create(g_card);
     lv_obj_remove_style_all(g_verse_box);
-    constexpr int kVerseTop = 36;
     lv_obj_set_pos(g_verse_box, 0, kVerseTop);
     lv_obj_set_size(g_verse_box, card_w, card_h - kVerseTop);
     lv_obj_set_scroll_dir(g_verse_box, LV_DIR_VER);
@@ -297,12 +314,12 @@ void ui_live_build()
     lv_obj_add_event_cb(scr, on_gesture, LV_EVENT_GESTURE, nullptr);
 
     // Transcript strip: the last couple of lines, older text clipped off the top.
-    lv_obj_t *area = lv_obj_create(scr);
+    lv_obj_t *area = g_strip = lv_obj_create(scr);
     lv_obj_remove_style_all(area);
     lv_obj_set_pos(area, kSide, strip_top);
     lv_obj_set_size(area, card_w, strip_h);
     lv_obj_set_scrollable(area, false);
-    lv_obj_t *rule = lv_obj_create(scr);
+    lv_obj_t *rule = g_strip_rule = lv_obj_create(scr);
     lv_obj_remove_style_all(rule);
     lv_obj_set_style_bg_opa(rule, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(rule, lv_color_hex(0x303030), 0);
