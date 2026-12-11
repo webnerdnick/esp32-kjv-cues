@@ -50,6 +50,17 @@ uint32_t source_color(const std::string &source)
     return 0x80C080;  // search
 }
 
+// Pixel width of a single line of (ASCII) text.
+int32_t text_width(const std::string &text, const lv_font_t *font)
+{
+    int32_t w = 0;
+    for (size_t i = 0; i < text.size(); i++) {
+        const uint32_t next = i + 1 < text.size() ? (uint8_t)text[i + 1] : 0;
+        w += lv_font_get_glyph_width(font, (uint8_t)text[i], next);
+    }
+    return w;
+}
+
 // Largest font that shows the whole passage without scrolling. If even the
 // small one doesn't fit, use the medium one and let it scroll: scrolling is
 // needed either way, so keep it readable.
@@ -86,11 +97,14 @@ void show_suggestion()
     }
     // Reference, reason and position share one row. Long book names switch
     // to the abbreviated label so the reason keeps some room.
-    lv_label_set_text(g_ref, s.label.c_str());
-    lv_obj_update_layout(g_header);
-    if (lv_obj_get_width(g_ref) > lv_obj_get_content_width(g_header) * 2 / 3) {
-        lv_label_set_text(g_ref, s.short_label.c_str());
-    }
+    // The reference gets its exact text width (never wraps); the reason
+    // takes what's left and truncates.
+    const lv_font_t *ref_font = &lv_font_montserrat_24;
+    const int32_t max_ref = lv_obj_get_width(g_card) * 2 / 3;
+    const std::string *ref = &s.label;
+    if (text_width(*ref, ref_font) > max_ref) ref = &s.short_label;
+    lv_label_set_text(g_ref, ref->c_str());
+    lv_obj_set_width(g_ref, LV_MIN(text_width(*ref, ref_font) + 2, lv_obj_get_width(g_card) - 60));
     lv_label_set_text(g_verse, s.text.c_str());
     fit_verse_font();
     lv_obj_scroll_to_y(g_verse_box, 0, LV_ANIM_OFF);
@@ -220,13 +234,14 @@ void ui_live_build()
     // reference's baseline.
     g_header = lv_obj_create(g_card);
     lv_obj_remove_style_all(g_header);
-    lv_obj_set_size(g_header, card_w, LV_SIZE_CONTENT);
+    lv_obj_set_size(g_header, card_w, 30);
     lv_obj_set_flex_flow(g_header, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(g_header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
     lv_obj_set_style_pad_column(g_header, 10, 0);
     lv_obj_set_scrollable(g_header, false);
 
     g_ref = lv_label_create(g_header);
+    lv_label_set_long_mode(g_ref, LV_LABEL_LONG_MODE_CLIP);
     lv_obj_set_style_text_font(g_ref, &lv_font_montserrat_24, 0);
     lv_obj_set_style_text_color(g_ref, lv_color_hex(0xF0C860), 0);
 
@@ -234,6 +249,7 @@ void ui_live_build()
     lv_obj_set_flex_grow(g_reason, 1);
     lv_label_set_long_mode(g_reason, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_font(g_reason, &lv_font_montserrat_14, 0);
+    lv_obj_set_height(g_reason, lv_font_get_line_height(&lv_font_montserrat_14) + 3);  // one line
     lv_obj_set_style_pad_bottom(g_reason, 3, 0);
 
     g_position = lv_label_create(g_header);
