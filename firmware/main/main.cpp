@@ -24,6 +24,8 @@
 #include "nvs_flash.h"
 #include "portal.h"
 #include "screen_sleep.h"
+#include "transcript.h"
+#include "clock.h"
 #include "settings.h"
 #include "soniox.h"
 #include "suggest.h"
@@ -48,6 +50,7 @@ void init_nvs()
 
 void on_segment(const std::string &segment)
 {
+    transcript_text(segment);
     suggest_feed(segment);
 }
 
@@ -158,6 +161,7 @@ extern "C" void app_main(void)
         live_set_stt(SttState::Error, "Bible data missing: idf.py bible-flash");
     }
     finish_display(ui_live_build);
+    transcript_start();
 
     audio_start(soniox_send_pcm);
     // Side BOOT button: tap = Listen/Stop, hold 3 s = settings.
@@ -172,6 +176,7 @@ extern "C" void app_main(void)
     while (!wifi_wait_connected(30000)) {
         ESP_LOGW(TAG, "still waiting for Wi-Fi");
     }
+    clock_start();
     soniox_set_silence_pause(settings_silence_pause());
     soniox_start(settings.soniox_key, on_segment);
 

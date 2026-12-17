@@ -8,6 +8,7 @@
 #include "portal.h"
 #include "screen_sleep.h"
 #include "soniox.h"
+#include "transcript.h"
 #include "suggest.h"
 #include "settings.h"
 #include "wifi.h"
@@ -197,6 +198,11 @@ void on_silence_switch(lv_event_t *e)
     settings_set_silence_pause(on);
 }
 
+void on_transcript_switch(lv_event_t *e)
+{
+    transcript_set_enabled(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
+}
+
 void on_claude_switch(lv_event_t *e)
 {
     suggest_set_claude(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
@@ -282,8 +288,11 @@ void ui_settings_open()
     // Ends above the Back button so it can't take its touches.
     lv_obj_set_size(g_set.menu, BSP_LCD_H_RES, BSP_LCD_V_RES - kButtonBottom - kButtonH - 4 - (kTop + 44));
     lv_obj_set_pos(g_set.menu, 0, kTop + 44);
-    lv_obj_set_scrollable(g_set.menu, false);
-    lv_obj_set_clickable(g_set.menu, false);
+    // Scrolls when the settings outgrow it. Ends above Back, so it can't
+    // take that button's touches.
+    lv_obj_set_scroll_dir(g_set.menu, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(g_set.menu, LV_SCROLLBAR_MODE_ON);
+    lv_obj_set_style_pad_bottom(g_set.menu, 12, 0);
 
     const Settings s = settings_load();
     const std::string ip = wifi_ip();
@@ -319,6 +328,10 @@ void ui_settings_open()
     lv_obj_t *claude_sw = switch_row(g_set.menu, kRows + 96, "Claude suggestions", claude_hint,
                                      claude == ClaudeState::On, on_claude_switch);
     if (claude == ClaudeState::NoKey) lv_obj_add_state(claude_sw, LV_STATE_DISABLED);
+
+    switch_row(g_set.menu, kRows + 144, "Save transcripts",
+               transcript_card_present() ? "One file a day on the microSD card" : "No microSD card found",
+               transcript_enabled(), on_transcript_switch);
 
     // Phone panel: shown once the LAN page is up.
     g_set.phone = lv_obj_create(scr);

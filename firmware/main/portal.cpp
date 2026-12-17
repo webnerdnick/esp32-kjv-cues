@@ -13,6 +13,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
+#include "clock.h"
+#include "transcript.h"
 #include "wifi.h"
 
 static const char *TAG = "portal";
@@ -24,6 +26,7 @@ PortalInfo g_info;    // guarded by g_mu
 Settings g_current;   // guarded by g_mu
 std::vector<ApInfo> g_scan;  // guarded by g_mu
 int g_bad_pins = 0;
+std::string g_token;  // download access after the PIN; guarded by g_mu
 httpd_handle_t g_server;
 TaskHandle_t g_dns_task;
 volatile bool g_dns_run;
@@ -113,7 +116,8 @@ const char kPage[] = R"HTML(<!doctype html>
 <title>KJV Cues setup</title>
 <style>
 body{font-family:system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:20px;max-width:480px}
-h1{font-size:22px;color:#f0c860;margin:0 0 4px}p.sub{color:#999;margin:0 0 20px}
+h1{font-size:22px;color:#f0c860;margin:0 0 4px}h2{font-size:18px;color:#f0c860;margin:36px 0 4px}
+.file{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #2a2a2a}.file a{color:#8cf;text-decoration:none}p.sub{color:#999;margin:0 0 20px}
 label{display:block;margin:16px 0 6px;color:#bbb;font-size:14px}
 select,input,textarea{width:100%;box-sizing:border-box;padding:12px;font-size:16px;border-radius:8px;border:1px solid #444;background:#1c1c1c;color:#eee}
 textarea{height:90px;font-family:monospace;font-size:13px;word-break:break-all}
@@ -126,7 +130,8 @@ button:disabled{background:#444}
 <h1>KJV Cues</h1><p class="sub" id="sub">Wi-Fi and transcription settings</p>
 <form id="f">
 <div id="pinbox" style="display:none"><label>PIN shown on the device</label>
-<input name="pin" inputmode="numeric" autocomplete="off" maxlength="6"></div>
+<input id="pin" name="pin" inputmode="numeric" autocomplete="off" maxlength="6"></div>
+<input type="hidden" id="tz" name="tz"><input type="hidden" id="tzname" name="tzname">
 <label>Wi-Fi network (2.4 GHz)</label>
 <div class="row"><select id="nets"></select></div>
 <input id="ssid" name="ssid" placeholder="Network name" style="margin-top:8px;display:none" autocomplete="off">
@@ -144,14 +149,42 @@ button:disabled{background:#444}
 <button id="save">Save</button>
 </form>
 <div id="msg"></div>
+<div id="tsec" style="display:none"><h2>Transcripts</h2>
+<p class="sub" id="tsub">Saved on the device's microSD card, one file a day.</p>
+<button id="tbtn" type="button" style="background:#2e5e9e;margin-top:8px">Show transcripts</button>
+<div id="tmsg" class="small"></div><div id="tlist"></div></div>
 <script>
 const $=id=>document.getElementById(id);let info={};
+// POSIX TZ string for the device, worked out from this browser's time zone.
+function tzPosix(){const y=new Date().getFullYear(),off=t=>-new Date(t).getTimezoneOffset();
+ const hm=m=>{const w=-m,a=Math.abs(w);return (w<0?'-':'')+Math.floor(a/60)+(a%60?':'+String(a%60).padStart(2,'0'):'')};
+ const jan=off(Date.UTC(y,0,1)),jul=off(Date.UTC(y,6,1));if(jan===jul)return 'STD'+hm(jan);
+ const std=Math.min(jan,jul),dst=Math.max(jan,jul);
+ const change=(a,b)=>{let p=off(Date.UTC(y,0,1));for(let t=Date.UTC(y,0,1);t<Date.UTC(y+1,0,1);t+=36e5){const o=off(t);if(p===a&&o===b)return t;p=o}};
+ const rule=(t,before)=>{const d=new Date(t+before*6e4),m=d.getUTCMonth()+1,day=d.getUTCDate();
+  const dim=new Date(Date.UTC(y,m,0)).getUTCDate(),h=d.getUTCHours();
+  return 'M'+m+'.'+(day+7>dim?5:Math.ceil(day/7))+'.'+d.getUTCDay()+(h===2?'':'/'+h)};
+ return 'STD'+hm(std)+'DST'+(dst-std===60?'':hm(dst))+','+rule(change(std,dst),std)+','+rule(change(dst,std),dst)}
+try{$('tz').value=tzPosix();$('tzname').value=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+function kb(n){return n<1024?n+' bytes':(n/1024).toFixed(n<10240?1:0)+' KB'}
+async function transcripts(){$('tmsg').textContent='Loading…';$('tlist').innerHTML='';
+ const body=new URLSearchParams({pin:$('pin').value,tz:$('tz').value,tzname:$('tzname').value});
+ const r=await fetch('/unlock',{method:'POST',body});const j=await r.json();
+ if(!r.ok){$('tmsg').textContent=j.message;return}
+ const l=await (await fetch('/files?t='+j.token)).json();
+ if(!l.card){$('tmsg').textContent='No microSD card in the device.';return}
+ $('tmsg').textContent=l.files.length?'':(l.enabled?'No transcripts yet.':'No transcripts yet. Switch on "Save transcripts" in the device settings.');
+ for(const f of l.files){const d=document.createElement('div');d.className='file';
+  const a=document.createElement('a');a.href='/dl?t='+j.token+'&f='+encodeURIComponent(f.name);a.download='KJV Cues '+f.name;a.textContent=f.name.replace('.txt','');
+  const s=document.createElement('span');s.className='small';s.style.margin=0;s.textContent=kb(f.size);d.append(a,s);$('tlist').appendChild(d)}}
+$('tbtn').onclick=()=>transcripts().catch(e=>$('tmsg').textContent='Could not reach the device: '+e);
 function msg(t,c){const m=$('msg');m.textContent=t;m.className=c;m.style.display=t?'block':'none'}
 function pick(){const v=$('nets').value;$('ssid').style.display=v==='__other__'?'block':'none';if(v!=='__other__')$('ssid').value=v;
  $('pwhint').textContent=(v===info.ssid&&info.has_password)?' Leave blank to keep the saved password.':''}
 async function load(){
  info=await (await fetch('/info')).json();
  $('pinbox').style.display=info.need_pin?'block':'none';
+ $('tsec').style.display=info.need_pin?'block':'none';
  $('keyhint').textContent=info.key_hint?('Saved key: '+info.key_hint+'. Leave blank to keep it.'):'Paste the key from console.soniox.com.';
  $('akeyhint').textContent=info.akey_hint?('Saved key: '+info.akey_hint+'. Leave blank to keep it.'):'For Claude suggestions (Haiku). From console.anthropic.com. Leave blank for offline suggestions only.';
  $('akeyrm').style.display=info.akey_hint?'block':'none';
@@ -253,16 +286,111 @@ void apply_task(void *arg)
     vTaskDelete(nullptr);
 }
 
-esp_err_t save_post(httpd_req_t *req)
+bool read_body(httpd_req_t *req, std::string &body)
 {
-    if (req->content_len > 2048) return send_json(req, "{\"message\":\"Too long\"}", "400 Bad Request");
-    std::string body(req->content_len, '\0');
+    if (req->content_len > 2048) return false;
+    body.assign(req->content_len, '\0');
     size_t got = 0;
     while (got < body.size()) {
         const int r = httpd_req_recv(req, body.data() + got, body.size() - got);
-        if (r <= 0) return ESP_FAIL;
+        if (r <= 0) return false;
         got += r;
     }
+    return true;
+}
+
+// Under g_mu. LAN mode only; five wrong tries change the PIN.
+bool pin_ok(const std::string &pin)
+{
+    if (pin == g_info.pin) return true;
+    if (++g_bad_pins >= 5) {
+        g_info.pin = random_string("0123456789", 6);  // stop guessing
+        g_bad_pins = 0;
+    }
+    return false;
+}
+
+// The browser's time zone, sent with each form.
+void take_tz(const std::string &body)
+{
+    const std::string tz = form_field(body, "tz");
+    if (!tz.empty()) clock_set_tz(tz, form_field(body, "tzname"));
+}
+
+// ---- transcripts (LAN mode, after the PIN) -----------------------------------------
+
+esp_err_t unlock_post(httpd_req_t *req)
+{
+    std::string body;
+    if (!read_body(req, body)) return send_json(req, "{\"message\":\"Bad request\"}", "400 Bad Request");
+    std::string token;
+    {
+        std::lock_guard<std::mutex> lock(g_mu);
+        if (g_info.mode != PortalMode::Lan) return send_json(req, "{\"message\":\"Not available\"}", "403 Forbidden");
+        if (!pin_ok(form_field(body, "pin"))) {
+            return send_json(req, "{\"message\":\"Enter the PIN shown on the device screen.\"}", "403 Forbidden");
+        }
+        if (g_token.empty()) g_token = random_string("abcdefghijkmnpqrstuvwxyz0123456789", 24);
+        token = g_token;
+    }
+    take_tz(body);
+    return send_json(req, "{\"token\":\"" + token + "\"}");
+}
+
+// Query parameter, or "" if missing.
+std::string query(httpd_req_t *req, const char *key)
+{
+    char q[128];
+    char v[64];
+    if (httpd_req_get_url_query_str(req, q, sizeof(q)) != ESP_OK) return {};
+    if (httpd_query_key_value(q, key, v, sizeof(v)) != ESP_OK) return {};
+    return url_decode(v);
+}
+
+bool token_ok(httpd_req_t *req)
+{
+    const std::string t = query(req, "t");
+    std::lock_guard<std::mutex> lock(g_mu);
+    return g_info.mode == PortalMode::Lan && !g_token.empty() && t == g_token;
+}
+
+esp_err_t files_get(httpd_req_t *req)
+{
+    if (!token_ok(req)) return send_json(req, "{\"message\":\"Enter the PIN again\"}", "403 Forbidden");
+    const std::vector<TranscriptFile> files = transcript_files();
+    std::string j = std::string("{\"card\":") + (transcript_card_present() ? "true" : "false") +
+                    ",\"enabled\":" + (transcript_enabled() ? "true" : "false") + ",\"files\":[";
+    for (size_t i = 0; i < files.size(); i++) {
+        if (i) j += ",";
+        j += "{\"name\":\"" + json_escape(files[i].name) + "\",\"size\":" + std::to_string(files[i].size) + "}";
+    }
+    return send_json(req, j + "]}");
+}
+
+bool send_chunk(const char *data, size_t len, void *ctx)
+{
+    return httpd_resp_send_chunk(static_cast<httpd_req_t *>(ctx), data, len) == ESP_OK;
+}
+
+esp_err_t dl_get(httpd_req_t *req)
+{
+    if (!token_ok(req)) return send_json(req, "{\"message\":\"Enter the PIN again\"}", "403 Forbidden");
+    const std::string name = query(req, "f");
+    bool listed = false;
+    for (const TranscriptFile &f : transcript_files()) listed = listed || f.name == name;
+    if (!listed) return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "No such transcript");
+    httpd_resp_set_type(req, "text/plain; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    const std::string disp = "attachment; filename=\"KJV Cues " + name + "\"";
+    httpd_resp_set_hdr(req, "Content-Disposition", disp.c_str());
+    if (!transcript_send(name, send_chunk, req)) return ESP_FAIL;  // drops the connection
+    return httpd_resp_send_chunk(req, nullptr, 0);
+}
+
+esp_err_t save_post(httpd_req_t *req)
+{
+    std::string body;
+    if (!read_body(req, body)) return send_json(req, "{\"message\":\"Too long\"}", "400 Bad Request");
 
     Settings next;
     PortalMode mode;
@@ -273,11 +401,7 @@ esp_err_t save_post(httpd_req_t *req)
             return send_json(req, "{\"message\":\"Still busy, one moment\"}", "409 Conflict");
         }
         if (mode == PortalMode::Lan) {
-            if (form_field(body, "pin") != g_info.pin) {
-                if (++g_bad_pins >= 5) {
-                    g_info.pin = random_string("0123456789", 6);  // stop guessing
-                    g_bad_pins = 0;
-                }
+            if (!pin_ok(form_field(body, "pin"))) {
                 return send_json(req, "{\"message\":\"Wrong PIN. Use the one on the device screen.\"}",
                                  "403 Forbidden");
             }
@@ -305,6 +429,7 @@ esp_err_t save_post(httpd_req_t *req)
         return send_json(req, "{\"message\":\"Paste your Soniox API key.\"}", "400 Bad Request");
     }
 
+    take_tz(body);
     if (mode == PortalMode::Setup) {
         set_state(PortalState::Testing, "Connecting…");
         xTaskCreate(apply_task, "portal_apply", 4096, new Settings(next), 5, nullptr);
@@ -334,7 +459,7 @@ bool start_server(bool captive)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.stack_size = 8192;
-    cfg.max_uri_handlers = 8;
+    cfg.max_uri_handlers = 12;
     cfg.lru_purge_enable = true;
     cfg.uri_match_fn = httpd_uri_match_wildcard;
     if (httpd_start(&g_server, &cfg) != ESP_OK) {
@@ -347,6 +472,9 @@ bool start_server(bool captive)
         {"/scan", HTTP_GET, scan_get, nullptr},
         {"/status", HTTP_GET, status_get, nullptr},
         {"/save", HTTP_POST, save_post, nullptr},
+        {"/unlock", HTTP_POST, unlock_post, nullptr},
+        {"/files", HTTP_GET, files_get, nullptr},
+        {"/dl", HTTP_GET, dl_get, nullptr},
     };
     for (const auto &u : uris) httpd_register_uri_handler(g_server, &u);
     if (captive) {
@@ -447,6 +575,7 @@ bool portal_start_lan(const Settings &current)
         g_info.url = "http://" + ip + "/";
         g_info.pin = random_string("0123456789", 6);
         g_bad_pins = 0;
+        g_token.clear();
         g_scan.clear();  // scanned on first request
     }
     if (!g_server && !start_server(false)) return false;

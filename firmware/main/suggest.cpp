@@ -1,5 +1,7 @@
 #include "suggest.h"
 
+#include "transcript.h"
+
 #include <atomic>
 #include <memory>
 
@@ -55,6 +57,10 @@ void publish(const std::vector<kjv::Suggestion> &batch)
     if (g_items.size() > kMaxShown) g_items.resize(kMaxShown);
     xSemaphoreGive(g_mutex);
     g_version++;
+    for (const kjv::Suggestion &s : batch) {
+        const std::string src = kjv::source_name(s.source);
+        transcript_verse(s.passage.label, src == "claude" ? "Claude: " + s.reason : s.reason, s.passage.text);
+    }
 }
 
 void engine_task(void *)

@@ -40,3 +40,14 @@ void settings_set_claude(bool on);
 // listening, and reconnect when someone speaks (Soniox bills connected time).
 bool settings_silence_pause();
 void settings_set_silence_pause(bool on);
+
+// Save transcripts to the microSD card (off until switched on).
+bool settings_transcripts();
+void settings_set_transcripts(bool on);
+
+// Time zone as a POSIX TZ string ("CST6CDT,M3.2.0,M11.1.0") plus its name
+// for display ("America/Chicago"). Set from the phone page, which works it
+// out from the browser. Empty = not set yet (UTC).
+std::string settings_tz();
+std::string settings_tz_name();
+void settings_set_tz(const std::string &posix, const std::string &name);

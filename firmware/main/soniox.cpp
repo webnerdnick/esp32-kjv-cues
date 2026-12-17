@@ -16,6 +16,7 @@
 #include "freertos/stream_buffer.h"
 #include "freertos/task.h"
 #include "live.h"
+#include "transcript.h"
 
 static const char *TAG = "soniox";
 
@@ -466,6 +467,7 @@ void soniox_set_listening(bool on)
 {
     // Pressing Listen counts as voice, so a session starts right away.
     if (on) g_last_voice_us = esp_timer_get_time();
+    if (on != g_want) transcript_listening(on);
     g_want = on;
     live_set_listening(on);
     if (on && !g_client) {

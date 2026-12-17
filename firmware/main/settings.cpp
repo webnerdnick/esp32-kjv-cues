@@ -187,3 +187,64 @@ void settings_set_silence_pause(bool on)
     nvs_close(h);
     ESP_LOGI(TAG, "pause on silence %s", on ? "on" : "off");
 }
+
+bool settings_transcripts()
+{
+    nvs_handle_t h;
+    uint8_t on = 0;  // off by default: a transcript is private
+    if (nvs_open("prefs", NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, "transcript", &on);
+        nvs_close(h);
+    }
+    return on;
+}
+
+void settings_set_transcripts(bool on)
+{
+    nvs_handle_t h;
+    if (nvs_open("prefs", NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_set_u8(h, "transcript", on ? 1 : 0);
+    nvs_commit(h);
+    nvs_close(h);
+    ESP_LOGI(TAG, "transcripts %s", on ? "on" : "off");
+}
+
+namespace {
+
+std::string prefs_str(const char *key)
+{
+    nvs_handle_t h;
+    std::string out;
+    if (nvs_open("prefs", NVS_READONLY, &h) != ESP_OK) return out;
+    size_t len = 0;
+    if (nvs_get_str(h, key, nullptr, &len) == ESP_OK && len > 1) {
+        out.resize(len);
+        nvs_get_str(h, key, out.data(), &len);
+        out.resize(len - 1);
+    }
+    nvs_close(h);
+    return out;
+}
+
+}  // namespace
+
+std::string settings_tz()
+{
+    return prefs_str("tz");
+}
+
+std::string settings_tz_name()
+{
+    return prefs_str("tzname");
+}
+
+void settings_set_tz(const std::string &posix, const std::string &name)
+{
+    nvs_handle_t h;
+    if (nvs_open("prefs", NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_set_str(h, "tz", posix.c_str());
+    nvs_set_str(h, "tzname", name.c_str());
+    nvs_commit(h);
+    nvs_close(h);
+    ESP_LOGI(TAG, "time zone %s (%s)", name.c_str(), posix.c_str());
+}
