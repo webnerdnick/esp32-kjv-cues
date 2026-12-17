@@ -9,6 +9,7 @@
 #include "screen_sleep.h"
 #include "soniox.h"
 #include "transcript.h"
+#include "ota.h"
 #include "suggest.h"
 #include "settings.h"
 #include "wifi.h"
@@ -121,6 +122,10 @@ struct {
     lv_timer_t *timer;
     lv_timer_t *reset_timer;
     bool reset_armed;
+    lv_obj_t *fw_hint;
+    lv_obj_t *fw_button;
+    lv_obj_t *fw_button_label;
+    lv_timer_t *fw_timer;
 } g_set;
 
 void settings_close()
@@ -128,6 +133,7 @@ void settings_close()
     portal_stop();
     if (g_set.timer) lv_timer_delete(g_set.timer);
     if (g_set.reset_timer) lv_timer_delete(g_set.reset_timer);
+    if (g_set.fw_timer) lv_timer_delete(g_set.fw_timer);
     lv_obj_t *old = g_set.screen;
     lv_obj_t *main = g_set.main_screen;
     g_set = {};
@@ -206,6 +212,54 @@ void on_transcript_switch(lv_event_t *e)
 void on_claude_switch(lv_event_t *e)
 {
     suggest_set_claude(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
+}
+
+void fw_refresh(lv_timer_t *)
+{
+    const OtaInfo o = ota_info();
+    const char *button = nullptr;  // hidden while busy
+    char hint[80];
+    switch (o.state) {
+    case OtaState::Idle:
+        snprintf(hint, sizeof(hint), "%s", ota_running_version());
+        button = "Check";
+        break;
+    case OtaState::Checking:
+        snprintf(hint, sizeof(hint), "Checking for updates...");
+        break;
+    case OtaState::UpToDate:
+        snprintf(hint, sizeof(hint), "%s is the latest", ota_running_version());
+        button = "Check";
+        break;
+    case OtaState::Available:
+        snprintf(hint, sizeof(hint), "%s available (now %s)", o.latest.c_str(), ota_running_version());
+        button = "Update";
+        break;
+    case OtaState::Downloading:
+        snprintf(hint, sizeof(hint), "Downloading %s: %d%%", o.latest.c_str(), o.percent);
+        break;
+    case OtaState::Restarting:
+        snprintf(hint, sizeof(hint), "Installed. Restarting...");
+        break;
+    case OtaState::Failed:
+        snprintf(hint, sizeof(hint), "%s", o.message.c_str());
+        button = "Retry";
+        break;
+    }
+    lv_label_set_text(g_set.fw_hint, hint);
+    lv_obj_set_hidden(g_set.fw_button, button == nullptr);
+    if (button) lv_label_set_text(g_set.fw_button_label, button);
+    lv_obj_set_style_bg_color(g_set.fw_button, lv_color_hex(o.state == OtaState::Available ? 0x2E7D32 : 0x2E5E9E), 0);
+}
+
+void on_fw_button(lv_event_t *)
+{
+    if (ota_info().state == OtaState::Available) {
+        ota_install();
+    } else {
+        ota_check();
+    }
+    fw_refresh(nullptr);
 }
 
 // A row with a title, a hint underneath and a switch on the right.
@@ -332,6 +386,29 @@ void ui_settings_open()
     switch_row(g_set.menu, kRows + 144, "Save transcripts",
                transcript_card_present() ? "One file a day on the microSD card" : "No microSD card found",
                transcript_enabled(), on_transcript_switch);
+
+    // Firmware: version, and a button to check for / install an update.
+    lv_obj_t *fw = lv_obj_create(g_set.menu);
+    lv_obj_remove_style_all(fw);
+    lv_obj_set_size(fw, BSP_LCD_H_RES - 2 * kSide - 20, 44);
+    lv_obj_align(fw, LV_ALIGN_TOP_MID, 0, kRows + 192);
+    lv_obj_set_scrollable(fw, false);
+    lv_obj_t *fw_title = label(fw, &lv_font_montserrat_20, 0xFFFFFF, "Firmware");
+    lv_obj_align(fw_title, LV_ALIGN_LEFT_MID, 8, -9);
+    g_set.fw_hint = label(fw, &lv_font_montserrat_14, kDim);
+    lv_obj_set_width(g_set.fw_hint, BSP_LCD_H_RES - 2 * kSide - 20 - 8 - 104);
+    lv_label_set_long_mode(g_set.fw_hint, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_align(g_set.fw_hint, LV_ALIGN_LEFT_MID, 8, 13);
+    g_set.fw_button = lv_button_create(fw);
+    lv_obj_set_size(g_set.fw_button, 96, 38);
+    lv_obj_set_style_radius(g_set.fw_button, 19, 0);
+    lv_obj_set_style_shadow_width(g_set.fw_button, 0, 0);
+    lv_obj_align(g_set.fw_button, LV_ALIGN_RIGHT_MID, -2, 0);
+    lv_obj_add_event_cb(g_set.fw_button, on_fw_button, LV_EVENT_CLICKED, nullptr);
+    g_set.fw_button_label = label(g_set.fw_button, &lv_font_montserrat_14, 0xFFFFFF, "Check");
+    lv_obj_center(g_set.fw_button_label);
+    fw_refresh(nullptr);
+    g_set.fw_timer = lv_timer_create(fw_refresh, 300, nullptr);
 
     // Phone panel: shown once the LAN page is up.
     g_set.phone = lv_obj_create(scr);

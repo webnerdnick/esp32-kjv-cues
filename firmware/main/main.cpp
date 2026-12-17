@@ -26,6 +26,7 @@
 #include "screen_sleep.h"
 #include "transcript.h"
 #include "clock.h"
+#include "ota.h"
 #include "settings.h"
 #include "soniox.h"
 #include "suggest.h"
@@ -138,7 +139,7 @@ void finish_display(void (*build)())
 
 extern "C" void app_main(void)
 {
-    ESP_LOGI(TAG, "KJV Cues starting");
+    ESP_LOGI(TAG, "KJV Cues %s starting", ota_running_version());
     init_nvs();
     live_init();
     board_log_system_info();
@@ -150,6 +151,7 @@ extern "C" void app_main(void)
         start_display();
         finish_display(ui_setup_build);
         portal_start_setup(settings);
+        ota_mark_good();  // screen and setup page are up
         return;
     }
     start_display();
@@ -171,11 +173,13 @@ extern "C" void app_main(void)
 
     if (settings.soniox_key.empty()) {
         live_set_stt(SttState::Off, "No Soniox key: hold BOOT for settings");
+        ota_mark_good();  // the screen works; keys come from the phone page
         return;
     }
     while (!wifi_wait_connected(30000)) {
         ESP_LOGW(TAG, "still waiting for Wi-Fi");
     }
+    ota_mark_good();  // screen up and Wi-Fi joined: this version works
     clock_start();
     soniox_set_silence_pause(settings_silence_pause());
     soniox_start(settings.soniox_key, on_segment);

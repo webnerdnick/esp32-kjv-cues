@@ -47,3 +47,7 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 
 # microSD transcripts: long file names ("2026-12-13.txt")
 CONFIG_FATFS_LFN_HEAP=y
+
+# Over-the-air updates: a new version that doesn't call ota_mark_good()
+# (crash, hang) is rolled back at the next reset.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y

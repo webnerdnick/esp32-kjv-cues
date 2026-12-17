@@ -1,0 +1,63 @@
+# Builds the firmware for a version tag and publishes it as a GitHub release.
+# Devices check releases/latest/download/manifest.json for updates.
+#
+#   git tag v1.2.0 && git push origin v1.2.0
+name: Release firmware
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the version comes from `git describe`
+
+      - name: Build
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          . "$IDF_PATH/export.sh"
+          cd firmware
+          idf.py build
+
+      - name: Check the version and write the manifest
+        shell: bash
+        run: |
+          cd firmware/build
+          python3 - <<'PY'
+          import hashlib, json, os, sys
+          tag = os.environ["GITHUB_REF_NAME"]
+          desc = json.load(open("project_description.json"))
+          built = desc["project_version"]
+          if built != tag:
+              sys.exit(f"built version {built!r} doesn't match the tag {tag!r}")
+          data = open("kjv_cues.bin", "rb").read()
+          repo = os.environ["GITHUB_REPOSITORY"]
+          manifest = {
+              "project": desc["project_name"],
+              "version": tag,
+              "app": {
+                  "url": f"https://github.com/{repo}/releases/download/{tag}/kjv_cues.bin",
+                  "size": len(data),
+                  "sha256": hashlib.sha256(data).hexdigest(),
+              },
+          }
+          json.dump(manifest, open("manifest.json", "w"), indent=2)
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            firmware/build/kjv_cues.bin
+            firmware/build/manifest.json
+          generate_release_notes: true

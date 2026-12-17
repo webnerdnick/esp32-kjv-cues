@@ -75,12 +75,31 @@ idf.py set-target esp32s3   # first time only
 idf.py build
 ```
 
+## Updates over Wi-Fi
+
+Settings → Firmware → Check looks at the latest GitHub release of
+`webnerdnick/esp32-kjv-cues` and offers to install it if it's newer. The
+update goes into the OTA slot that isn't running; the new version has to
+start up and join Wi-Fi before it's kept, otherwise the next reset goes back
+to the previous one.
+
+To release, tag a commit and push the tag:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+`.github/workflows/release.yml` builds it (ESP-IDF v5.5.6, from
+`sdkconfig.defaults`, without `secrets.h`), checks the built version matches
+the tag, and attaches `kjv_cues.bin` and `manifest.json` to the release.
+Updates replace the app only; the Bible data partition stays as flashed.
+
 ## Controls
 
 - **Listen / Stop** button on screen, or tap the side **BOOT** button. The
   device starts paused; stopping disconnects from Soniox so no time is used.
 - **Settings:** swipe up from the bottom of the screen, or hold **BOOT** for
-  3 seconds. Swipe down or tap Back to close.
+  3 seconds. Tap Back to close.
 - **Suggestions:** swipe left for older verses, right for newer.
 - Hold a finger on the screen while it boots to recalibrate touch.
 
