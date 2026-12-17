@@ -90,10 +90,21 @@ void start_display()
         if (display_input()) touch_cal_install(display_input());
         lv_obj_t *scr = lv_screen_active();
         lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
-        g_splash = lv_label_create(scr);
-        lv_label_set_text(g_splash, "KJV Cues");
-        lv_obj_set_style_text_font(g_splash, &lv_font_montserrat_40, 0);
-        lv_obj_set_style_text_color(g_splash, lv_color_hex(0xF0C860), 0);
+        // Title with the version underneath, fading in and out together.
+        g_splash = lv_obj_create(scr);
+        lv_obj_remove_style_all(g_splash);
+        lv_obj_set_size(g_splash, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(g_splash, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(g_splash, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_row(g_splash, 10, 0);
+        lv_obj_t *title = lv_label_create(g_splash);
+        lv_label_set_text(title, "KJV Cues");
+        lv_obj_set_style_text_font(title, &lv_font_montserrat_40, 0);
+        lv_obj_set_style_text_color(title, lv_color_hex(0xF0C860), 0);
+        lv_obj_t *version = lv_label_create(g_splash);
+        lv_label_set_text(version, ota_running_version());
+        lv_obj_set_style_text_font(version, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_color(version, lv_color_hex(0x9A9A9A), 0);
         lv_obj_center(g_splash);
         lv_obj_fade_in(g_splash, 600, 0);
         bsp_display_unlock();
