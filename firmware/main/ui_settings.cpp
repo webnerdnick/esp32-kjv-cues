@@ -50,10 +50,10 @@ lv_obj_t *button(lv_obj_t *parent, const char *text, uint32_t color, lv_event_cb
     return b;
 }
 
-lv_obj_t *qr(lv_obj_t *parent)
+lv_obj_t *qr(lv_obj_t *parent, int size = kQrSize)
 {
     lv_obj_t *q = lv_qrcode_create(parent);
-    lv_qrcode_set_size(q, kQrSize);
+    lv_qrcode_set_size(q, size);
     lv_qrcode_set_dark_color(q, lv_color_black());
     lv_qrcode_set_light_color(q, lv_color_white());
     // White border = quiet zone, so phone cameras pick it up on black.
@@ -151,7 +151,11 @@ void settings_refresh(lv_timer_t *)
     const PortalInfo p = portal_info();
     if (p.mode != PortalMode::Lan) return;
     set_qr(g_set.qr, g_set.qr_data, p.url);
-    lv_label_set_text(g_set.url, p.url.c_str());
+    // Big and short: "192.168.1.235" is what gets typed into a phone.
+    std::string addr = p.url;
+    if (addr.rfind("http://", 0) == 0) addr.erase(0, 7);
+    if (!addr.empty() && addr.back() == '/') addr.pop_back();
+    lv_label_set_text(g_set.url, addr.c_str());
     lv_label_set_text_fmt(g_set.pin, "PIN  %s", p.pin.c_str());
     lv_label_set_text(g_set.status, p.message.c_str());
     lv_obj_set_style_text_color(g_set.status, lv_color_hex(state_color(p.state)), 0);
@@ -370,20 +374,22 @@ void ui_settings_open()
     lv_obj_align(reset, LV_ALIGN_TOP_MID, (half + 10) / 2, 66);
     g_set.reset_label = lv_obj_get_child(reset, 0);
 
-    constexpr int kRows = 66 + kButtonH + 10;
+    // Rows 44 px tall, 18 px apart; extra room before Firmware.
+    constexpr int kRows = 66 + kButtonH + 18;
+    constexpr int kStep = 62;
     switch_row(g_set.menu, kRows, "Screen sleep", "Off after 3 min idle", screen_sleep_enabled(), on_sleep_switch);
-    switch_row(g_set.menu, kRows + 48, "Pause on silence", "Disconnects after 15 s quiet", soniox_silence_pause(),
+    switch_row(g_set.menu, kRows + kStep, "Pause on silence", "Disconnects after 15 s quiet", soniox_silence_pause(),
                on_silence_switch);
 
     const ClaudeState claude = suggest_claude_state();
     const char *claude_hint = claude == ClaudeState::NoKey         ? "Add an Anthropic key from a phone"
                               : claude == ClaudeState::KeyRejected ? "Key rejected: check it, then switch on"
                                                                    : "Haiku picks verses by meaning";
-    lv_obj_t *claude_sw = switch_row(g_set.menu, kRows + 96, "Claude suggestions", claude_hint,
+    lv_obj_t *claude_sw = switch_row(g_set.menu, kRows + 2 * kStep, "Claude suggestions", claude_hint,
                                      claude == ClaudeState::On, on_claude_switch);
     if (claude == ClaudeState::NoKey) lv_obj_add_state(claude_sw, LV_STATE_DISABLED);
 
-    switch_row(g_set.menu, kRows + 144, "Save transcripts",
+    switch_row(g_set.menu, kRows + 3 * kStep, "Save transcripts",
                transcript_card_present() ? "One file a day on the microSD card" : "No microSD card found",
                transcript_enabled(), on_transcript_switch);
 
@@ -391,7 +397,7 @@ void ui_settings_open()
     lv_obj_t *fw = lv_obj_create(g_set.menu);
     lv_obj_remove_style_all(fw);
     lv_obj_set_size(fw, BSP_LCD_H_RES - 2 * kSide - 20, 44);
-    lv_obj_align(fw, LV_ALIGN_TOP_MID, 0, kRows + 192);
+    lv_obj_align(fw, LV_ALIGN_TOP_MID, 0, kRows + 4 * kStep + 16);
     lv_obj_set_scrollable(fw, false);
     lv_obj_t *fw_title = label(fw, &lv_font_montserrat_20, 0xFFFFFF, "Firmware");
     lv_obj_align(fw_title, LV_ALIGN_LEFT_MID, 8, -9);
@@ -419,16 +425,20 @@ void ui_settings_open()
     lv_obj_set_clickable(g_set.phone, false);
     lv_obj_set_hidden(g_set.phone, true);
 
+    // A smaller QR code than first-time setup, to fit the address and PIN
+    // in large type underneath. 286 px tall: QR 20-176, address 182-217,
+    // PIN 220-264, status 268-285.
+    constexpr int kLanQr = 140;
     lv_obj_t *hint = label(g_set.phone, &lv_font_montserrat_14, kDim, "Scan on a phone on the same Wi-Fi:");
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 0);
-    g_set.qr = qr(g_set.phone);
-    lv_obj_align(g_set.qr, LV_ALIGN_TOP_MID, 0, 24);
-    g_set.url = label(g_set.phone, &lv_font_montserrat_14, 0xFFFFFF);
-    lv_obj_align(g_set.url, LV_ALIGN_TOP_MID, 0, 24 + kQrSize + 22);
-    g_set.pin = label(g_set.phone, &lv_font_montserrat_24, kGold);
-    lv_obj_align(g_set.pin, LV_ALIGN_TOP_MID, 0, 24 + kQrSize + 44);
+    g_set.qr = qr(g_set.phone, kLanQr);
+    lv_obj_align(g_set.qr, LV_ALIGN_TOP_MID, 0, 20);
+    g_set.url = label(g_set.phone, &lv_font_montserrat_32, 0xFFFFFF);
+    lv_obj_align(g_set.url, LV_ALIGN_TOP_MID, 0, 20 + kLanQr + 16 + 6);
+    g_set.pin = label(g_set.phone, &lv_font_montserrat_40, kGold);
+    lv_obj_align(g_set.pin, LV_ALIGN_TOP_MID, 0, 220);
     g_set.status = label(g_set.phone, &lv_font_montserrat_14, 0xD0D0D0);
-    lv_obj_align(g_set.status, LV_ALIGN_TOP_MID, 0, 24 + kQrSize + 76);
+    lv_obj_align(g_set.status, LV_ALIGN_TOP_MID, 0, 268);
 
     lv_screen_load(scr);
 }

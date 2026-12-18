@@ -104,7 +104,11 @@ void start_display()
         lv_obj_set_style_text_color(title, lv_color_hex(0xF0C860), 0);
         lv_obj_t *version = lv_label_create(g_splash);
         lv_label_set_text(version, ota_running_version());
-        lv_obj_set_style_text_font(version, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_font(version, &lv_font_montserrat_32, 0);
+        // Development builds have long names ("v0.1.2-3-gabc1234-dirty").
+        lv_obj_set_width(version, BSP_LCD_H_RES - 40);
+        lv_label_set_long_mode(version, LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_set_style_text_align(version, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_color(version, lv_color_hex(0x9A9A9A), 0);
         lv_obj_center(g_splash);
         lv_obj_fade_in(g_splash, 600, 0);
