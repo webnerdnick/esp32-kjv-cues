@@ -13,7 +13,11 @@ CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_SPIRAM_USE_MALLOC=y
-CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+# Every plain malloc/new prefers PSRAM. The ~50 KB of internal RAM is for
+# Wi-Fi, TLS (hardware AES needs internal DMA buffers) and task stacks; small
+# strings kept by the suggestion engine slowly used it all up, and then
+# every Soniox reconnect failed.
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
 
 # CPU / RTOS
