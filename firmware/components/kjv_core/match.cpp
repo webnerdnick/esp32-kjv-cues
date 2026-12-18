@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <set>
-#include <unordered_map>
 
 #include "kjv/text.h"
 
@@ -253,8 +253,13 @@ std::vector<SearchHit> search(std::string_view text, const BibleData &data, size
     const double avg = data.avg_len();
 
     // Map in insertion order, as JS Map iteration (ties keep that order).
-    std::unordered_map<uint32_t, size_t> slot;
+    // A flat verse-indexed table rather than a hash map: one large block
+    // (PSRAM on the device) instead of a small node per candidate verse, which
+    // briefly ate ~36 KB of the internal RAM that Wi-Fi and TLS need.
+    constexpr uint32_t kNone = UINT32_MAX;
+    std::vector<uint32_t> slot(data.verse_count(), kNone);
     std::vector<SearchHit> acc;
+    acc.reserve(1024);
     for (const std::string &term : query) {
         const Posting p = data.postings(term);
         if (!p.count) continue;
@@ -266,18 +271,20 @@ std::vector<SearchHit> search(std::string_view text, const BibleData &data, size
             const double tf = p.tfs[i];
             const double norm = tf + K1 * (1 - B + (B * data.verse_len(doc)) / avg);
             const double sc = idf * ((tf * (K1 + 1)) / norm);
-            auto it = slot.find(doc);
-            if (it == slot.end()) {
-                slot.emplace(doc, acc.size());
+            if (doc >= slot.size()) continue;
+            uint32_t &at = slot[doc];
+            if (at == kNone) {
+                at = (uint32_t)acc.size();
                 acc.push_back({doc, sc, 1});
             } else {
-                acc[it->second].score += sc;
-                acc[it->second].matched++;
+                acc[at].score += sc;
+                acc[at].matched++;
             }
         }
     }
 
     std::vector<SearchHit> hits;
+    hits.reserve(acc.size());
     for (const SearchHit &h : acc) {
         if (h.matched < min_matched) continue;
         // Reward verses that touch more of the conversation, not one rare word.

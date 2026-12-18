@@ -16,6 +16,7 @@
 #include "bsp/esp-bsp.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -148,6 +149,24 @@ void finish_display(void (*build)())
 
 }  // namespace
 
+// Why the chip last restarted: a crash shows up as "crash" or "watchdog".
+static const char *reset_reason_text()
+{
+    switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power on";
+    case ESP_RST_SW: return "restart";
+    case ESP_RST_PANIC: return "crash";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return "watchdog";
+    case ESP_RST_BROWNOUT: return "low power (brownout)";
+    case ESP_RST_USB: return "USB";
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    case ESP_RST_EXT: return "reset pin";
+    default: return "other";
+    }
+}
+
 extern "C" void app_main(void)
 {
     ESP_LOGI(TAG, "KJV Cues %s starting", ota_running_version());
@@ -175,6 +194,8 @@ extern "C" void app_main(void)
     }
     finish_display(ui_live_build);
     transcript_start();
+    // After transcript_start, so it lands in the diagnostics file too.
+    ESP_LOGI(TAG, "%s started; last reset: %s", ota_running_version(), reset_reason_text());
 
     audio_start(soniox_send_pcm);
     // Side BOOT button: tap = Listen/Stop, hold 3 s = settings.
