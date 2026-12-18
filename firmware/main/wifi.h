@@ -6,9 +6,12 @@
 
 #include "settings.h"
 
-// Normal use: connect as a station and keep reconnecting. Status goes to
-// live state.
-void wifi_start(const Settings &s);
+// Normal use: join the strongest saved network (settings_networks) in
+// range, and again whenever the connection drops. If none can be joined for
+// give_up_after_ms, on_give_up runs once (in the Wi-Fi task). Status goes
+// to live state.
+void wifi_start(uint32_t give_up_after_ms, void (*on_give_up)());
+std::string wifi_ssid();  // network joined, "" when not connected
 
 // Wait up to timeout_ms for an IP address. Returns true once connected.
 bool wifi_wait_connected(uint32_t timeout_ms);

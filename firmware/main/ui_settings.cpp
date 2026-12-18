@@ -359,9 +359,16 @@ void ui_settings_open()
     lv_label_set_long_mode(info, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_align(info, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_line_space(info, 4, 0);
-    lv_label_set_text_fmt(info, "Wi-Fi: %s%s%s\nSoniox key: %s\nAnthropic key: %s",
-                          s.wifi_ssid.empty() ? "not set" : s.wifi_ssid.c_str(), ip.empty() ? " (not connected)" : "  ",
-                          ip.c_str(), settings_key_hint(s.soniox_key).c_str(),
+    const std::string joined = wifi_ssid();
+    const size_t saved = settings_networks().size();
+    char wifi[96];
+    if (!joined.empty()) {
+        snprintf(wifi, sizeof(wifi), "%s  %s  (%u saved)", joined.c_str(), ip.c_str(), (unsigned)saved);
+    } else {
+        snprintf(wifi, sizeof(wifi), "not connected  (%u saved)", (unsigned)saved);
+    }
+    lv_label_set_text_fmt(info, "Wi-Fi: %s\nSoniox key: %s\nAnthropic key: %s", wifi,
+                          settings_key_hint(s.soniox_key).c_str(),
                           s.anthropic_key.empty() ? "none" : settings_key_hint(s.anthropic_key).c_str());
     lv_obj_align(info, LV_ALIGN_TOP_MID, 0, 0);
 

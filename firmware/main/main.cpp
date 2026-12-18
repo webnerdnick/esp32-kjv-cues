@@ -205,7 +205,12 @@ extern "C" void app_main(void)
     // Side BOOT button: tap = Listen/Stop, hold 3 s = settings.
     button_start(toggle_listening, open_settings);
 
-    wifi_start(settings);
+    // No saved network for a minute: restart into setup, which keeps
+    // looking for the saved ones and comes back when one works.
+    wifi_start(60 * 1000, [] {
+        settings_request_setup();
+        esp_restart();
+    });
 
     if (settings.soniox_key.empty()) {
         live_set_stt(SttState::Off, "No Soniox key: hold BOOT for settings");

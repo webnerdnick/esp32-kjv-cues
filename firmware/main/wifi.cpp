@@ -12,6 +12,7 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include "freertos/task.h"
 #include "live.h"
 #include "lwip/ip4_addr.h"
 
@@ -22,19 +23,18 @@ namespace {
 constexpr EventBits_t kConnectedBit = BIT0;
 constexpr EventBits_t kFailedBit = BIT1;
 
+constexpr EventBits_t kDroppedBit = BIT2;  // normal mode: connection lost or attempt failed
+
 EventGroupHandle_t g_events;
-esp_timer_handle_t g_retry_timer;
 esp_netif_t *g_sta;
-int g_attempt = 0;
 bool g_setup = false;  // setup mode: no automatic (re)connecting
 std::atomic<int> g_last_reason{0};
 std::atomic<int> g_ap_clients{0};
 char g_ip[16];
+char g_ssid[33];  // network being joined / joined
 
-void retry(void *)
-{
-    esp_wifi_connect();
-}
+uint32_t g_give_up_ms;
+void (*g_on_give_up)();
 
 const char *reason_text(int reason)
 {
@@ -49,10 +49,7 @@ const char *reason_text(int reason)
 void on_event(void *, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        if (!g_setup) {
-            live_set_net(NetState::Connecting, "Joining Wi-Fi");
-            esp_wifi_connect();
-        }
+        // Normal mode: the join task takes it from here.
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         xEventGroupClearBits(g_events, kConnectedBit);
         g_ip[0] = 0;
@@ -62,23 +59,12 @@ void on_event(void *, esp_event_base_t base, int32_t id, void *data)
             xEventGroupSetBits(g_events, kFailedBit);
             return;
         }
-        // Back off 1s, 2s, 4s ... up to 30s.
-        const int delay_s = std::min(30, 1 << std::min(g_attempt, 5));
-        g_attempt++;
-        ESP_LOGW(TAG, "disconnected (reason %d), retry in %ds", ev->reason, delay_s);
-        char msg[48];
-        if (const char *why = reason_text(ev->reason)) {
-            snprintf(msg, sizeof(msg), "Wi-Fi: %s", why);
-        } else {
-            snprintf(msg, sizeof(msg), "Wi-Fi lost (reason %d)", ev->reason);
-        }
-        live_set_net(NetState::Connecting, msg);
-        esp_timer_start_once(g_retry_timer, (uint64_t)delay_s * 1000000);
+        ESP_LOGW(TAG, "%s: disconnected (reason %d)", g_ssid, ev->reason);
+        xEventGroupSetBits(g_events, kDroppedBit);
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         const auto *ev = static_cast<ip_event_got_ip_t *>(data);
         snprintf(g_ip, sizeof(g_ip), IPSTR, IP2STR(&ev->ip_info.ip));
         ESP_LOGI(TAG, "connected, ip %s", g_ip);
-        g_attempt = 0;
         if (!g_setup) live_set_net(NetState::Connected, "Wi-Fi connected");
         xEventGroupSetBits(g_events, kConnectedBit);
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
@@ -92,10 +78,6 @@ void on_event(void *, esp_event_base_t base, int32_t id, void *data)
 void init_common()
 {
     g_events = xEventGroupCreate();
-    const esp_timer_create_args_t targs = {
-        .callback = retry, .arg = nullptr, .dispatch_method = ESP_TIMER_TASK,
-        .name = "wifi_retry", .skip_unhandled_events = true};
-    ESP_ERROR_CHECK(esp_timer_create(&targs, &g_retry_timer));
 
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
@@ -110,6 +92,7 @@ void init_common()
 
 void set_sta_config(const std::string &ssid, const std::string &password)
 {
+    strlcpy(g_ssid, ssid.c_str(), sizeof(g_ssid));
     wifi_config_t cfg = {};
     strlcpy((char *)cfg.sta.ssid, ssid.c_str(), sizeof(cfg.sta.ssid));
     strlcpy((char *)cfg.sta.password, password.c_str(), sizeof(cfg.sta.password));
@@ -118,16 +101,96 @@ void set_sta_config(const std::string &ssid, const std::string &password)
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &cfg));
 }
 
+// Try one network. True once it has an address.
+bool join(const WifiNetwork &w)
+{
+    char msg[64];
+    snprintf(msg, sizeof(msg), "Joining %s", w.ssid.c_str());
+    live_set_net(NetState::Connecting, msg);
+    xEventGroupClearBits(g_events, kConnectedBit | kDroppedBit);
+    set_sta_config(w.ssid, w.password);
+    esp_wifi_connect();
+    const EventBits_t bits =
+        xEventGroupWaitBits(g_events, kConnectedBit | kDroppedBit, pdFALSE, pdFALSE, pdMS_TO_TICKS(20000));
+    if (bits & kConnectedBit) return true;
+    esp_wifi_disconnect();
+    const char *why = reason_text(g_last_reason);
+    snprintf(msg, sizeof(msg), "%s: %s", w.ssid.c_str(), why ? why : "couldn't join");
+    live_set_net(NetState::Connecting, msg);
+    ESP_LOGW(TAG, "%s", msg);
+    return false;
+}
+
+// Saved networks worth trying now: those in range, strongest first. With
+// none in range, all of them, most recently used first (a hidden network
+// doesn't show in a scan but can still be joined).
+// Read fresh each time: networks added or forgotten from the phone count
+// without a restart.
+std::vector<WifiNetwork> candidates()
+{
+    const std::vector<WifiNetwork> saved = settings_networks();
+    std::vector<WifiNetwork> out;
+    for (const ApInfo &ap : wifi_scan()) {  // strongest first
+        for (const WifiNetwork &w : saved) {
+            if (w.ssid == ap.ssid) out.push_back(w);
+        }
+    }
+    return out.empty() ? saved : out;
+}
+
+void join_task(void *)
+{
+    int64_t offline_since = esp_timer_get_time();
+    bool gave_up = false;
+    for (;;) {
+        if (wifi_connected()) {
+            // Stay until the connection drops.
+            xEventGroupWaitBits(g_events, kDroppedBit, pdTRUE, pdFALSE, portMAX_DELAY);
+            if (wifi_connected()) continue;
+            offline_since = esp_timer_get_time();
+            live_set_net(NetState::Connecting, "Wi-Fi lost: looking for a saved network");
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            continue;
+        }
+        live_set_net(NetState::Connecting, "Looking for Wi-Fi");
+        bool joined = false;
+        const std::vector<WifiNetwork> list = candidates();
+        for (const WifiNetwork &w : list) {
+            if ((joined = join(w))) {
+                settings_network_used(w.ssid);
+                break;
+            }
+        }
+        if (joined) continue;
+        if (list.empty()) live_set_net(NetState::Connecting, "No saved Wi-Fi networks");
+        if (!gave_up && g_on_give_up && esp_timer_get_time() - offline_since >= (int64_t)g_give_up_ms * 1000) {
+            gave_up = true;
+            ESP_LOGW(TAG, "no saved network joined for %u s", (unsigned)(g_give_up_ms / 1000));
+            g_on_give_up();
+        }
+        vTaskDelay(pdMS_TO_TICKS(5000));
+    }
+}
+
 }  // namespace
 
-void wifi_start(const Settings &s)
+void wifi_start(uint32_t give_up_after_ms, void (*on_give_up)())
 {
+    g_give_up_ms = give_up_after_ms;
+    g_on_give_up = on_give_up;
     init_common();
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    set_sta_config(s.wifi_ssid, s.wifi_password);
     ESP_ERROR_CHECK(esp_wifi_start());
     // USB powered for now: favour latency over power saving.
     esp_wifi_set_ps(WIFI_PS_NONE);
+    ESP_LOGI(TAG, "%u saved network(s)", (unsigned)settings_networks().size());
+    // Internal stack: it writes to flash (settings_network_used).
+    xTaskCreatePinnedToCore(join_task, "wifi_join", 4096, nullptr, 4, nullptr, 0);
+}
+
+std::string wifi_ssid()
+{
+    return wifi_connected() ? std::string(g_ssid) : std::string();
 }
 
 bool wifi_wait_connected(uint32_t timeout_ms)

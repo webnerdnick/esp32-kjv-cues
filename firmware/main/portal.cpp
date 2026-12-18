@@ -1,7 +1,9 @@
 #include "portal.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <vector>
 
@@ -10,6 +12,7 @@
 #include "esp_mac.h"
 #include "esp_random.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
@@ -30,6 +33,7 @@ std::string g_token;  // download access after the PIN; guarded by g_mu
 httpd_handle_t g_server;
 TaskHandle_t g_dns_task;
 volatile bool g_dns_run;
+std::atomic<bool> g_rejoining{false};  // setup mode: trying a saved network
 
 // ---- helpers -------------------------------------------------------------------
 
@@ -132,7 +136,9 @@ button:disabled{background:#444}
 <div id="pinbox" style="display:none"><label>PIN shown on the device</label>
 <input id="pin" name="pin" inputmode="numeric" autocomplete="off" maxlength="6"></div>
 <input type="hidden" id="tz" name="tz"><input type="hidden" id="tzname" name="tzname">
-<label>Wi-Fi network (2.4 GHz)</label>
+<div id="savedbox" style="display:none"><label>Saved Wi-Fi networks</label><div id="saved"></div>
+<div class="small">It joins the strongest one in range. Up to 5 are kept.</div></div>
+<label id="netlabel">Wi-Fi network (2.4 GHz)</label>
 <div class="row"><select id="nets"></select></div>
 <input id="ssid" name="ssid" placeholder="Network name" style="margin-top:8px;display:none" autocomplete="off">
 <label>Wi-Fi password</label>
@@ -179,17 +185,28 @@ async function transcripts(){$('tmsg').textContent='Loading…';$('tlist').inner
   const s=document.createElement('span');s.className='small';s.style.margin=0;s.textContent=kb(f.size);d.append(a,s);$('tlist').appendChild(d)}}
 $('tbtn').onclick=()=>transcripts().catch(e=>$('tmsg').textContent='Could not reach the device: '+e);
 function msg(t,c){const m=$('msg');m.textContent=t;m.className=c;m.style.display=t?'block':'none'}
+function saved(n){return (info.saved||[]).find(w=>w.ssid===n)}
 function pick(){const v=$('nets').value;$('ssid').style.display=v==='__other__'?'block':'none';if(v!=='__other__')$('ssid').value=v;
- $('pwhint').textContent=(v===info.ssid&&info.has_password)?' Leave blank to keep the saved password.':''}
+ const w=saved(v);$('pwhint').textContent=(w&&w.password)?' Leave blank to keep the saved password.':''}
+function showSaved(){const l=info.saved||[];$('savedbox').style.display=l.length?'block':'none';
+ $('netlabel').textContent=l.length?'Add a Wi-Fi network (2.4 GHz)':'Wi-Fi network (2.4 GHz)';$('saved').innerHTML='';
+ for(const w of l){const d=document.createElement('div');d.className='file';
+  const n=document.createElement('span');n.textContent=w.ssid+(w.ssid===info.joined?'  (connected)':'');
+  const b=document.createElement('button');b.type='button';b.textContent='Forget';
+  b.style.cssText='margin:0;width:auto;padding:6px 14px;font-size:14px;background:#7a2828';
+  b.onclick=()=>forget(w.ssid);d.append(n,b);$('saved').appendChild(d)}}
+async function forget(n){if(!confirm('Forget '+n+'?'))return;
+ const r=await fetch('/forget',{method:'POST',body:new URLSearchParams({pin:$('pin').value,ssid:n})});const j=await r.json();
+ if(!r.ok){msg(j.message,'err');return}info.saved=j.saved;showSaved();pick();msg(n+' forgotten.','ok')}
 async function load(){
  info=await (await fetch('/info')).json();
  $('pinbox').style.display=info.need_pin?'block':'none';
  $('tsec').style.display=info.need_pin?'block':'none';
  $('keyhint').textContent=info.key_hint?('Saved key: '+info.key_hint+'. Leave blank to keep it.'):'Paste the key from console.soniox.com.';
  $('akeyhint').textContent=info.akey_hint?('Saved key: '+info.akey_hint+'. Leave blank to keep it.'):'For Claude suggestions (Haiku). From console.anthropic.com. Leave blank for offline suggestions only.';
- $('akeyrm').style.display=info.akey_hint?'block':'none';
+ $('akeyrm').style.display=info.akey_hint?'block':'none';showSaved();
  const nets=await (await fetch('/scan')).json();const s=$('nets');s.innerHTML='';
- const names=nets.map(n=>n.ssid);if(info.ssid&&!names.includes(info.ssid))nets.unshift({ssid:info.ssid,rssi:null});
+ const names=nets.map(n=>n.ssid);for(const w of [...(info.saved||[])].reverse())if(!names.includes(w.ssid))nets.unshift({ssid:w.ssid,rssi:null});
  for(const n of nets){const o=document.createElement('option');o.value=n.ssid;
   o.textContent=n.ssid+(n.rssi==null?'':n.rssi>-60?'  ▂▄▆█':n.rssi>-70?'  ▂▄▆':n.rssi>-80?'  ▂▄':'  ▂')+(n.open?'  (open)':'');s.appendChild(o)}
  const o=document.createElement('option');o.value='__other__';o.textContent='Other…';s.appendChild(o);
@@ -198,7 +215,8 @@ $('nets').onchange=pick;$('show').onchange=()=>$('pw').type=$('show').checked?'t
 async function poll(){for(;;){await new Promise(r=>setTimeout(r,1000));
  let st;try{st=await (await fetch('/status')).json()}catch(e){msg('Waiting for the device… (if this page stops responding, rejoin the KJV-Cues network or check the device screen)','busy');continue}
  if(st.state==='testing'){msg(st.message||'Connecting…','busy');continue}
- if(st.state==='done'){msg(st.message,'ok');return}
+ if(st.state==='done'){msg(st.message,'ok');$('save').disabled=false;$('pw').value='';
+  try{const i=await (await fetch('/info')).json();info.saved=i.saved;showSaved();pick()}catch(e){}return}
  msg(st.message,'err');$('save').disabled=false;return}}
 $('f').onsubmit=async e=>{e.preventDefault();$('save').disabled=true;msg('Saving…','busy');
  const body=new URLSearchParams(new FormData($('f')));
@@ -217,12 +235,23 @@ esp_err_t page_get(httpd_req_t *req)
     return httpd_resp_send(req, kPage, sizeof(kPage) - 1);
 }
 
+// Saved networks for the page: names only, and whether a password is kept.
+std::string saved_json()
+{
+    std::string j = "[";
+    for (const WifiNetwork &w : settings_networks()) {
+        if (j.size() > 1) j += ",";
+        j += "{\"ssid\":\"" + json_escape(w.ssid) + "\",\"password\":" + (w.password.empty() ? "false" : "true") + "}";
+    }
+    return j + "]";
+}
+
 esp_err_t info_get(httpd_req_t *req)
 {
     std::lock_guard<std::mutex> lock(g_mu);
     const bool has_key = !g_current.soniox_key.empty();
-    std::string j = "{\"ssid\":\"" + json_escape(g_current.wifi_ssid) + "\",\"has_password\":" +
-                    (g_current.wifi_password.empty() ? "false" : "true") + ",\"key_hint\":\"" +
+    std::string j = "{\"ssid\":\"" + json_escape(g_current.wifi_ssid) + "\",\"joined\":\"" +
+                    json_escape(wifi_ssid()) + "\",\"saved\":" + saved_json() + ",\"key_hint\":\"" +
                     (has_key ? json_escape(settings_key_hint(g_current.soniox_key)) : "") + "\",\"akey_hint\":\"" +
                     (g_current.anthropic_key.empty() ? "" : json_escape(settings_key_hint(g_current.anthropic_key))) +
                     "\",\"need_pin\":" +
@@ -410,8 +439,10 @@ esp_err_t save_post(httpd_req_t *req)
         next.wifi_password = form_field(body, "password");
         next.soniox_key = trim(form_field(body, "key"));
         // Blank means keep what's saved.
-        if (next.wifi_password.empty() && next.wifi_ssid == g_current.wifi_ssid) {
-            next.wifi_password = g_current.wifi_password;
+        if (next.wifi_password.empty()) {
+            for (const WifiNetwork &w : settings_networks()) {
+                if (w.ssid == next.wifi_ssid) next.wifi_password = w.password;
+            }
         }
         if (next.soniox_key.empty()) next.soniox_key = g_current.soniox_key;
         next.anthropic_key = trim(form_field(body, "akey"));
@@ -419,7 +450,8 @@ esp_err_t save_post(httpd_req_t *req)
             next.anthropic_key = g_current.anthropic_key;
         }
     }
-    if (next.wifi_ssid.empty() || next.wifi_ssid.size() > 32) {
+    // On Wi-Fi already (LAN), the network is optional: keys can change alone.
+    if ((mode == PortalMode::Setup && next.wifi_ssid.empty()) || next.wifi_ssid.size() > 32) {
         return send_json(req, "{\"message\":\"Choose a Wi-Fi network.\"}", "400 Bad Request");
     }
     if (!next.wifi_password.empty() && (next.wifi_password.size() < 8 || next.wifi_password.size() > 63)) {
@@ -430,21 +462,97 @@ esp_err_t save_post(httpd_req_t *req)
     }
 
     take_tz(body);
+    if (mode == PortalMode::Setup && g_rejoining) {
+        return send_json(req, "{\"message\":\"Still busy, one moment\"}", "409 Conflict");
+    }
     if (mode == PortalMode::Setup) {
         set_state(PortalState::Testing, "Connecting…");
         xTaskCreate(apply_task, "portal_apply", 4096, new Settings(next), 5, nullptr);
     } else {
-        // Already on Wi-Fi: testing other credentials would drop this page's
-        // connection, so save and restart. If the new Wi-Fi fails, the
-        // settings screen offers setup mode.
+        // Already on Wi-Fi: testing another network would drop this page's
+        // connection, so it's saved untested and joined when the current one
+        // isn't around. New keys need a restart.
+        bool keys_changed;
+        {
+            std::lock_guard<std::mutex> lock(g_mu);
+            keys_changed = next.soniox_key != g_current.soniox_key || next.anthropic_key != g_current.anthropic_key;
+        }
         if (!settings_save(next)) {
             set_state(PortalState::Failed, "Couldn't save the settings.");
-        } else {
+        } else if (keys_changed) {
             set_state(PortalState::Done, "Saved. The device is restarting.");
             xTaskCreate(restart_soon, "restart", 2048, nullptr, 5, nullptr);
+        } else {
+            {
+                std::lock_guard<std::mutex> lock(g_mu);
+                g_current = next;
+            }
+            set_state(PortalState::Done, next.wifi_ssid.empty() || next.wifi_ssid == wifi_ssid()
+                                             ? "Saved."
+                                             : "Saved. KJV Cues joins " + next.wifi_ssid + " when it's in range.");
         }
     }
     return send_json(req, "{\"message\":\"ok\"}");
+}
+
+esp_err_t forget_post(httpd_req_t *req)
+{
+    std::string body;
+    if (!read_body(req, body)) return send_json(req, "{\"message\":\"Too long\"}", "400 Bad Request");
+    {
+        std::lock_guard<std::mutex> lock(g_mu);
+        if (g_info.mode == PortalMode::Lan && !pin_ok(form_field(body, "pin"))) {
+            return send_json(req, "{\"message\":\"Wrong PIN. Use the one on the device screen.\"}", "403 Forbidden");
+        }
+    }
+    const std::string ssid = form_field(body, "ssid");
+    if (ssid.empty() || !settings_forget_network(ssid)) {
+        return send_json(req, "{\"message\":\"Couldn't forget that network.\"}", "400 Bad Request");
+    }
+    return send_json(req, "{\"saved\":" + saved_json() + "}");
+}
+
+// Setup mode: while no phone is on the setup network, keep checking for a
+// saved network; once one can be joined, restart into normal use. A network
+// that fails (wrong password) waits 5 minutes before another try.
+void rejoin_task(void *)
+{
+    std::map<std::string, int64_t> failed_at;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(30000));
+        if (wifi_ap_clients() > 0) continue;  // don't disturb a phone mid-setup
+        {
+            std::lock_guard<std::mutex> lock(g_mu);
+            if (g_info.state == PortalState::Testing || g_info.state == PortalState::Done) continue;
+        }
+        const std::vector<WifiNetwork> saved = settings_networks();
+        if (saved.empty()) continue;
+        const std::vector<ApInfo> nets = wifi_scan();
+        {
+            std::lock_guard<std::mutex> lock(g_mu);
+            if (!nets.empty()) g_scan = nets;
+        }
+        const int64_t now = esp_timer_get_time();
+        for (const ApInfo &ap : nets) {  // strongest first
+            for (const WifiNetwork &w : saved) {
+                if (w.ssid != ap.ssid) continue;
+                auto it = failed_at.find(w.ssid);
+                if (it != failed_at.end() && now - it->second < 5 * 60 * 1000000LL) continue;
+                if (wifi_ap_clients() > 0) break;
+                g_rejoining = true;
+                ESP_LOGI(TAG, "saved network %s is in range: trying it", w.ssid.c_str());
+                const std::string err = wifi_try_connect(w.ssid, w.password, 15000);
+                g_rejoining = false;
+                if (err.empty()) {
+                    ESP_LOGI(TAG, "joined %s: restarting into normal use", w.ssid.c_str());
+                    settings_network_used(w.ssid);
+                    esp_restart();
+                }
+                ESP_LOGW(TAG, "%s: %s", w.ssid.c_str(), err.c_str());
+                failed_at[w.ssid] = now;
+            }
+        }
+    }
 }
 
 // Captive portal: send every other URL (phones' connectivity checks) to the page.
@@ -472,6 +580,7 @@ bool start_server(bool captive)
         {"/scan", HTTP_GET, scan_get, nullptr},
         {"/status", HTTP_GET, status_get, nullptr},
         {"/save", HTTP_POST, save_post, nullptr},
+        {"/forget", HTTP_POST, forget_post, nullptr},
         {"/unlock", HTTP_POST, unlock_post, nullptr},
         {"/files", HTTP_GET, files_get, nullptr},
         {"/dl", HTTP_GET, dl_get, nullptr},
@@ -561,6 +670,7 @@ void portal_start_setup(const Settings &current)
     start_server(true);
     g_dns_run = true;
     xTaskCreate(dns_task, "dns", 3072, nullptr, 4, &g_dns_task);
+    xTaskCreate(rejoin_task, "rejoin", 4096, nullptr, 3, nullptr);
 }
 
 bool portal_start_lan(const Settings &current)
