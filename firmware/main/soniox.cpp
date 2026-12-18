@@ -1,5 +1,6 @@
 #include "soniox.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cctype>
 #include <cmath>
@@ -61,7 +62,13 @@ std::atomic<bool> g_want{false};   // user wants to listen (button)
 std::atomic<bool> g_silence_pause{true};
 std::atomic<int64_t> g_last_voice_us{0};  // last voiced chunk (or Listen press)
 std::atomic<bool> g_wake{false};          // speech started: reconnect if idle
+std::atomic<int64_t> g_last_rx_us{0};     // last message from Soniox
+constexpr int64_t kStuckUs = 30 * 1000000LL;   // no reply this long: start over
+constexpr int64_t kRetryUs = 5 * 1000000LL;    // after a failed start
 float g_floor_db = -60.0f;                // noise floor estimate (mic task only)
+std::atomic<int> g_floor_x10{-600};       // copy for the health log, dB x10
+std::atomic<int> g_peak_x10{-900};        // loudest chunk since the last health line
+std::atomic<int> g_voiced_chunks{0};      // voiced chunks since the last health line
 uint8_t g_voiced_bits = 0;                // last 8 chunks, 1 = voiced (mic task only)
 
 std::string g_rx;       // reassembly buffer for fragmented frames
@@ -241,6 +248,7 @@ void on_ws_event(void *, esp_event_base_t, int32_t id, void *event_data)
         }
         break;
     case WEBSOCKET_EVENT_DATA:
+        g_last_rx_us = esp_timer_get_time();
         if (ev->op_code != 0x1 && ev->op_code != 0x0) break;  // text / continuation
         if (ev->payload_offset == 0) g_rx.clear();
         g_rx.append(ev->data_ptr, ev->data_len);
@@ -325,6 +333,9 @@ void detect_voice(const int16_t *samples, size_t count)
     g_floor_db = fminf(fmaxf(g_floor_db, -80.0f), -35.0f);
 
     const bool voiced = db > g_floor_db + kVoiceAboveFloorDb && db > kVoiceMinDb;
+    g_floor_x10 = (int)(g_floor_db * 10);
+    if ((int)(db * 10) > g_peak_x10) g_peak_x10 = (int)(db * 10);
+    if (voiced) g_voiced_chunks++;
     g_voiced_bits = (uint8_t)((g_voiced_bits << 1) | (voiced ? 1 : 0));
     if (!voiced) return;
     const int recent = __builtin_popcount(g_voiced_bits & 0x1F);
@@ -349,6 +360,11 @@ void sender_task(void *)
     static uint8_t chunk[kSendChunkBytes];
     bool running = false;  // client started
     bool idle = false;     // listening, but session ended for quiet
+    bool resume = false;   // next session continues this one: keep the buffer
+    int64_t session_start = 0;
+    int64_t retry_at = 0;
+    int64_t health_at = 0;
+    unsigned sessions = 0, start_failures = 0, restarts = 0;
     size_t sent_bytes = 0;
     int64_t window_start = esp_timer_get_time();
     while (true) {
@@ -367,6 +383,36 @@ void sender_task(void *)
             sent_bytes = 0;
             window_start = now;
         }
+        if (now >= health_at) {
+            // Every 30 s, listening or not: to spot leaks over long sessions.
+            health_at = now + 30 * 1000000LL;
+            ESP_LOGI(TAG, "health: internal free %u KB (largest %u KB, lowest %u KB), psram free %u KB, "
+                     "sessions %u, start failures %u, restarts %u, sender stack left %u",
+                     (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                     (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
+                     (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                     (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024), sessions, start_failures,
+                     restarts, (unsigned)uxTaskGetStackHighWaterMark(nullptr));
+            ESP_LOGI(TAG, "voice: %s, floor %.1f dB, 30s peak %.1f dB, voiced %d/300 chunks, last voice %llds ago",
+                     !g_want ? "paused" : running ? "session open" : "waiting for speech", g_floor_x10 / 10.0,
+                     g_peak_x10.exchange(-900) / 10.0, g_voiced_chunks.exchange(0),
+                     (long long)((now - g_last_voice_us.load()) / 1000000));
+        }
+        // A session that hasn't heard from Soniox in a while is stuck
+        // (reconnects failing, or a stream that stopped answering): start over.
+        const bool quiet_reply = now - std::max(session_start, g_last_rx_us.load()) > kStuckUs;
+        const bool talking = now - g_last_voice_us.load() < 10 * 1000000LL;
+        if (running && g_want && quiet_reply && (!g_ready || talking)) {
+            restarts++;
+            ESP_LOGW(TAG, "no reply from Soniox for %lld s (%s): starting a new session",
+                     (long long)(kStuckUs / 1000000), g_ready ? "connected" : "not connected");
+            g_ready = false;
+            esp_websocket_client_stop(g_client);
+            flush_segment();
+            live_set_interim("");
+            running = false;
+            resume = true;
+        }
         // Start/stop the session here: the client can't be stopped from its
         // own event handler, and stopping blocks, so not from the UI either.
         if (g_fatal && running) {
@@ -378,20 +424,38 @@ void sender_task(void *)
             ESP_LOGE(TAG, "stopped after a fatal error");
         }
         const bool wanted = session_wanted(now);
-        if (wanted && !running) {
+        if (wanted && !running && now >= retry_at) {
             g_fatal = false;
             g_finished = false;
             // Coming back from quiet, the buffer holds the pre-roll: keep it.
-            if (!idle) xStreamBufferReset(g_audio);
+            if (!idle && !resume) xStreamBufferReset(g_audio);
             live_set_stt(SttState::Connecting, idle ? "Voice: reconnecting" : "Connecting to Soniox");
-            esp_websocket_client_start(g_client);
-            ESP_LOGI(TAG, "%s", idle ? "voice: starting a session" : "listening started");
+            const esp_err_t err = esp_websocket_client_start(g_client);
+            if (err != ESP_OK) {
+                // Seen as transcription silently stopping. Usually memory:
+                // the client needs a fresh task each time.
+                start_failures++;
+                ESP_LOGE(TAG, "couldn't start the connection (%s); internal free %u KB, largest %u KB",
+                         esp_err_to_name(err), (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                         (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024));
+                live_set_stt(SttState::Reconnecting, "Couldn't connect: retrying");
+                esp_websocket_client_stop(g_client);  // in case it half started
+                retry_at = now + kRetryUs;
+                resume = true;
+                continue;
+            }
+            sessions++;
+            ESP_LOGI(TAG, "%s (session %u)", idle ? "voice: starting a session" : resume ? "session restarted" : "listening started",
+                     sessions);
             idle = false;
+            resume = false;
             g_wake = false;
             running = true;
-            window_start = esp_timer_get_time();
+            session_start = esp_timer_get_time();
+            window_start = session_start;
             sent_bytes = 0;
         }
+        if (!g_want) resume = false;
         if (!wanted && running) {
             idle = g_want;
             end_session(chunk, idle);
@@ -460,7 +524,7 @@ void soniox_start(const std::string &api_key, SegmentSink on_segment)
         live_set_stt(SttState::Off, "Paused");
     }
     // The sender task connects when listening is switched on.
-    xTaskCreatePinnedToCore(sender_task, "stt_send", 4096, nullptr, 5, nullptr, 1);
+    xTaskCreatePinnedToCore(sender_task, "stt_send", 6144, nullptr, 5, nullptr, 1);
 }
 
 void soniox_set_listening(bool on)

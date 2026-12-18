@@ -8,10 +8,14 @@
 #include <cstdio>
 #include <ctime>
 #include <deque>
+#include <functional>
 #include <mutex>
+#include <vector>
 
 #include "bsp/esp-bsp.h"
 #include "esp_log.h"
+#include <cstdarg>
+#include <cstring>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "settings.h"
@@ -24,7 +28,7 @@ constexpr const char *kDir = BSP_SD_MOUNT_POINT "/kjv";
 constexpr size_t kMaxQueued = 200;
 constexpr int64_t kRemountEvery = 10;  // seconds between tries when the card is missing
 
-enum class Kind { Start, Stop, Text, Verse };
+enum class Kind { Start, Stop, Text, Verse, Diag };
 
 struct Entry {
     time_t at;
@@ -77,15 +81,35 @@ bool dated(time_t at)
     return t.tm_year + 1900 >= 2025;
 }
 
-void file_name(time_t at, char *out, size_t n)
+void file_name(time_t at, bool diag, char *out, size_t n)
 {
+    const char *prefix = diag ? "diag-" : "";
     if (!dated(at)) {
-        snprintf(out, n, "%s/undated.txt", kDir);
+        snprintf(out, n, "%s/%sundated.txt", kDir, prefix);
         return;
     }
     tm t;
     localtime_r(&at, &t);
-    snprintf(out, n, "%s/%04d-%02d-%02d.txt", kDir, t.tm_year + 1900, t.tm_mon + 1, t.tm_mday);
+    snprintf(out, n, "%s/%s%04d-%02d-%02d.txt", kDir, prefix, t.tm_year + 1900, t.tm_mon + 1, t.tm_mday);
+}
+
+constexpr int kDiagDaysKept = 3;
+
+// Under g_card_mu. Keep only the newest few dated diagnostics files.
+void prune_diag()
+{
+    DIR *d = opendir(kDir);
+    if (!d) return;
+    std::vector<std::string> names;
+    while (dirent *ent = readdir(d)) {
+        const std::string name = ent->d_name;
+        if (name.rfind("diag-2", 0) == 0) names.push_back(name);  // dated ones
+    }
+    closedir(d);
+    std::sort(names.begin(), names.end(), std::greater<std::string>());
+    for (size_t i = kDiagDaysKept; i < names.size(); i++) {
+        remove((std::string(kDir) + "/" + names[i]).c_str());
+    }
 }
 
 std::string stamp(time_t at)
@@ -107,6 +131,7 @@ std::string format(const Entry &e)
     case Kind::Text: return ts + "  " + e.a + "\n";
     case Kind::Verse:
         return ts + "  \xE2\x86\x92 " + e.a + "  (" + e.b + ")\n          " + e.c + "\n";  // →
+    case Kind::Diag: return ts + "  " + e.a + "\n";
     }
     return {};
 }
@@ -115,12 +140,14 @@ std::string format(const Entry &e)
 bool write_entry(const Entry &e)
 {
     char path[64];
-    file_name(e.at, path, sizeof(path));
+    const bool diag = e.kind == Kind::Diag;
+    file_name(e.at, diag, path, sizeof(path));
     struct stat st;
     const bool is_new = stat(path, &st) != 0;
+    if (is_new && diag) prune_diag();
     FILE *f = fopen(path, "a");
     if (!f) return false;
-    if (is_new && dated(e.at)) {
+    if (is_new && dated(e.at) && !diag) {
         tm t;
         localtime_r(&e.at, &t);
         char head[64];
@@ -158,7 +185,7 @@ void writer_task(void *)
 
 void enqueue(Entry e)
 {
-    if (!g_enabled) return;
+    if (!g_enabled && e.kind != Kind::Diag) return;
     e.at = time(nullptr);
     {
         std::lock_guard<std::mutex> lock(g_mu);
@@ -166,6 +193,50 @@ void enqueue(Entry e)
         g_queue.push_back(std::move(e));
     }
     if (g_task) xTaskNotifyGive(g_task);
+}
+
+// ---- diagnostics: a copy of the useful log lines --------------------------------
+
+vprintf_like_t g_prev_vprintf;
+thread_local bool g_logging = false;  // per task: a log line from inside enqueue mustn't loop
+
+bool wanted_log_line(const char *line)
+{
+    // "I (12345) tag: message"
+    const char level = line[0];
+    const char *tag = strstr(line, ") ");
+    if (!tag) return false;
+    tag += 2;
+    const char *colon = strchr(tag, ':');
+    if (!colon) return false;
+    const std::string t(tag, colon - tag);
+    const char *msg = colon + 1;
+    if (t == "soniox" && strncmp(msg, " segment:", 9) == 0) return false;  // what was said
+    if (level == 'W' || level == 'E') return true;
+    return t == "soniox" || t == "ota" || t == "claude" || t == "suggest" || t == "kjv" || t == "transcript" ||
+           t == "clock";
+}
+
+int diag_vprintf(const char *fmt, va_list args)
+{
+    va_list copy;
+    va_copy(copy, args);
+    const int r = g_prev_vprintf ? g_prev_vprintf(fmt, args) : vprintf(fmt, args);
+    // Formatting a copy needs about 1.5 KB of stack: skip it in a task
+    // that's short of room rather than overflow it.
+    const uint8_t *base = pxTaskGetStackStart(nullptr);
+    const bool room = base && (const uint8_t *)__builtin_frame_address(0) - base > 2500;
+    if (room && !g_logging) {
+        g_logging = true;
+        char line[240];
+        vsnprintf(line, sizeof(line), fmt, copy);
+        size_t n = strlen(line);
+        while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = '\0';
+        if (n && wanted_log_line(line)) enqueue(Entry{0, Kind::Diag, line, {}, {}});
+        g_logging = false;
+    }
+    va_end(copy);
+    return r;
 }
 
 }  // namespace
@@ -178,6 +249,7 @@ void transcript_start()
         ensure_mounted();  // also for downloads when saving is off
     }
     xTaskCreatePinnedToCore(writer_task, "transcript", 4096, nullptr, 3, &g_task, 0);
+    g_prev_vprintf = esp_log_set_vprintf(diag_vprintf);
 }
 
 void transcript_set_enabled(bool on)
