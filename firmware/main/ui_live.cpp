@@ -6,18 +6,19 @@
 #include "suggest.h"
 #include "ui_settings.h"
 #include "lvgl.h"
+#include "ui_scale.h"
 
 namespace {
 
 // The outer ~3px aren't visible and the corners are rounded, so keep content
 // inside a safe inset.
-constexpr int kSide = 20;
-constexpr int kTop = 18;
-constexpr int kBottom = 26;
-// Touch readings stop ~35 px above the bottom edge, so the button sits above
-// that band: 52 px tall, bottom edge 48 px from the bottom.
-constexpr int kButtonH = 52;
-constexpr int kButtonBottom = 48;
+using ui::px;
+constexpr int kSide = px(20);
+constexpr int kTop = px(18);
+constexpr int kBottom = px(26);
+// 52 px tall, its bottom edge ui::kButtonBottom from the bottom.
+constexpr int kButtonH = px(52);
+constexpr int kButtonBottom = ui::kButtonBottom;
 
 lv_obj_t *g_button;
 lv_obj_t *g_button_label;
@@ -41,7 +42,7 @@ lv_obj_t *g_strip;       // transcript strip
 lv_obj_t *g_strip_rule;  // line above it
 int g_card_h;            // card height with the strip showing
 int g_card_h_tall;       // card height reaching down over the strip
-constexpr int kVerseTop = 36;
+constexpr int kVerseTop = px(36);
 lv_obj_t *g_verse;
 lv_obj_t *g_empty;
 SuggestSnapshot g_suggestions;
@@ -83,7 +84,7 @@ void fit_verse_font()
     set_card_height(g_card_h);
     lv_obj_set_hidden(g_strip, false);
     lv_obj_set_hidden(g_strip_rule, false);
-    static const lv_font_t *const kFonts[] = {&lv_font_montserrat_24, &lv_font_montserrat_20};
+    static const lv_font_t *const kFonts[] = {ui::font(24), ui::font(20)};
     for (const lv_font_t *font : kFonts) {
         lv_obj_set_style_text_font(g_verse, font, 0);
         lv_obj_update_layout(g_verse);
@@ -117,12 +118,12 @@ void show_suggestion()
     // to the abbreviated label so the reason keeps some room.
     // The reference gets its exact text width (never wraps); the reason
     // takes what's left and truncates.
-    const lv_font_t *ref_font = &lv_font_montserrat_24;
+    const lv_font_t *ref_font = ui::font(24);
     const int32_t max_ref = lv_obj_get_width(g_card) * 2 / 3;
     const std::string *ref = &s.label;
     if (text_width(*ref, ref_font) > max_ref) ref = &s.short_label;
     lv_label_set_text(g_ref, ref->c_str());
-    lv_obj_set_width(g_ref, LV_MIN(text_width(*ref, ref_font) + 2, lv_obj_get_width(g_card) - 60));
+    lv_obj_set_width(g_ref, LV_MIN(text_width(*ref, ref_font) + 2, lv_obj_get_width(g_card) - px(60)));
     lv_label_set_text(g_verse, s.text.c_str());
     fit_verse_font();
     lv_obj_scroll_to_y(g_verse_box, 0, LV_ANIM_OFF);
@@ -130,7 +131,10 @@ void show_suggestion()
 
 // A swipe up that starts low on the screen (transcript strip / button)
 // opens settings. Higher up, vertical drags belong to the verse text.
-constexpr int kSwipeUpMinY = 230;  // where the finger is when LVGL reports it
+// Where the finger is when LVGL reports it: 70 px (1.8) above the
+// transcript strip, as the gesture fires after some upward travel. Set in
+// ui_live_build (230 on the 1.8).
+int g_swipe_up_min_y;
 bool g_swiped;                     // this touch was a swipe, not a button tap
 
 void on_gesture(lv_event_t *)
@@ -140,7 +144,7 @@ void on_gesture(lv_event_t *)
     if (dir == LV_DIR_TOP) {
         lv_point_t pt;
         lv_indev_get_point(indev, &pt);
-        if (pt.y >= kSwipeUpMinY) {
+        if (pt.y >= g_swipe_up_min_y) {
             g_swiped = true;
             ui_settings_open();
         }
@@ -233,33 +237,34 @@ void ui_live_build()
     lv_obj_set_scrollable(scr, false);
 
     g_status = lv_label_create(scr);
-    lv_obj_set_width(g_status, BSP_LCD_H_RES - 2 * kSide - 40);
+    lv_obj_set_width(g_status, BSP_LCD_H_RES - 2 * kSide - px(40));
     lv_label_set_long_mode(g_status, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_align(g_status, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(g_status, &lv_font_montserrat_14, 0);
-    lv_obj_align(g_status, LV_ALIGN_TOP_MID, 0, kTop + 4);
+    lv_obj_set_style_text_font(g_status, ui::font(14), 0);
+    lv_obj_align(g_status, LV_ALIGN_TOP_MID, 0, kTop + px(4));
 
     g_meter = lv_bar_create(scr);
-    lv_obj_set_size(g_meter, 180, 6);
+    lv_obj_set_size(g_meter, px(180), px(6));
     lv_bar_set_range(g_meter, 0, 100);
     lv_obj_set_style_bg_color(g_meter, lv_color_hex(0x202020), LV_PART_MAIN);
     lv_obj_set_style_bg_color(g_meter, lv_color_hex(0x40A0FF), LV_PART_INDICATOR);
-    lv_obj_align(g_meter, LV_ALIGN_TOP_MID, 0, kTop + 28);
+    lv_obj_align(g_meter, LV_ALIGN_TOP_MID, 0, kTop + px(28));
 
     // Suggestion card, between the meter and the transcript strip.
-    const int card_top = kTop + 44;
-    const int strip_h = 38;
-    const int strip_top = BSP_LCD_V_RES - kButtonBottom - kButtonH - 10 - strip_h;
+    const int card_top = kTop + px(44);
+    const int strip_h = px(38);
+    const int strip_top = BSP_LCD_V_RES - kButtonBottom - kButtonH - px(10) - strip_h;
     const int card_w = BSP_LCD_H_RES - 2 * kSide;
-    const int card_h = strip_top - 8 - card_top;
+    const int card_h = strip_top - px(8) - card_top;
+    g_swipe_up_min_y = strip_top - px(70);
 
     g_empty = lv_label_create(scr);
     lv_obj_set_width(g_empty, card_w);
     lv_label_set_text(g_empty, "Verses will appear here as you talk.\n\nSay a reference like \"John 3:16\", or just talk.");
     lv_obj_set_style_text_align(g_empty, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(g_empty, lv_color_hex(0x707070), 0);
-    lv_obj_set_style_text_font(g_empty, &lv_font_montserrat_14, 0);
-    lv_obj_set_pos(g_empty, kSide, card_top + card_h / 2 - 30);
+    lv_obj_set_style_text_font(g_empty, ui::font(14), 0);
+    lv_obj_set_pos(g_empty, kSide, card_top + card_h / 2 - px(30));
 
     g_card = lv_obj_create(scr);
     lv_obj_remove_style_all(g_card);
@@ -274,28 +279,28 @@ void ui_live_build()
     // reference's baseline.
     g_header = lv_obj_create(g_card);
     lv_obj_remove_style_all(g_header);
-    lv_obj_set_size(g_header, card_w, 30);
+    lv_obj_set_size(g_header, card_w, px(30));
     lv_obj_set_flex_flow(g_header, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(g_header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    lv_obj_set_style_pad_column(g_header, 10, 0);
+    lv_obj_set_style_pad_column(g_header, px(10), 0);
     lv_obj_set_scrollable(g_header, false);
 
     g_ref = lv_label_create(g_header);
     lv_label_set_long_mode(g_ref, LV_LABEL_LONG_MODE_CLIP);
-    lv_obj_set_style_text_font(g_ref, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_font(g_ref, ui::font(24), 0);
     lv_obj_set_style_text_color(g_ref, lv_color_hex(0xF0C860), 0);
 
     g_reason = lv_label_create(g_header);
     lv_obj_set_flex_grow(g_reason, 1);
     lv_label_set_long_mode(g_reason, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_style_text_font(g_reason, &lv_font_montserrat_14, 0);
-    lv_obj_set_height(g_reason, lv_font_get_line_height(&lv_font_montserrat_14) + 3);  // one line
-    lv_obj_set_style_pad_bottom(g_reason, 3, 0);
+    lv_obj_set_style_text_font(g_reason, ui::font(14), 0);
+    lv_obj_set_height(g_reason, lv_font_get_line_height(ui::font(14)) + 3);  // one line
+    lv_obj_set_style_pad_bottom(g_reason, px(3), 0);
 
     g_position = lv_label_create(g_header);
-    lv_obj_set_style_text_font(g_position, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(g_position, ui::font(14), 0);
     lv_obj_set_style_text_color(g_position, lv_color_hex(0x707070), 0);
-    lv_obj_set_style_pad_bottom(g_position, 3, 0);
+    lv_obj_set_style_pad_bottom(g_position, px(3), 0);
 
     g_verse_box = lv_obj_create(g_card);
     lv_obj_remove_style_all(g_verse_box);
@@ -323,13 +328,13 @@ void ui_live_build()
     lv_obj_remove_style_all(rule);
     lv_obj_set_style_bg_opa(rule, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(rule, lv_color_hex(0x303030), 0);
-    lv_obj_set_pos(rule, kSide, strip_top - 5);
+    lv_obj_set_pos(rule, kSide, strip_top - px(5));
     lv_obj_set_size(rule, card_w, 1);
 
     g_spans = lv_spangroup_create(area);
     lv_obj_set_width(g_spans, BSP_LCD_H_RES - 2 * kSide);
     lv_obj_set_height(g_spans, LV_SIZE_CONTENT);
-    lv_obj_set_style_text_font(g_spans, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(g_spans, ui::font(14), 0);
     lv_obj_set_style_text_line_space(g_spans, 2, 0);
 
     g_final_span = lv_spangroup_add_span(g_spans);
@@ -339,14 +344,14 @@ void ui_live_build()
     lv_obj_align(g_spans, LV_ALIGN_BOTTOM_LEFT, 0, 0);
 
     g_button = lv_button_create(scr);
-    lv_obj_set_size(g_button, 160, kButtonH);
+    lv_obj_set_size(g_button, px(160), kButtonH);
     lv_obj_set_style_radius(g_button, kButtonH / 2, 0);
     lv_obj_set_style_shadow_width(g_button, 0, 0);
     lv_obj_align(g_button, LV_ALIGN_BOTTOM_MID, 0, -kButtonBottom);
     lv_obj_add_event_cb(g_button, on_button, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_event_cb(g_button, on_button, LV_EVENT_PRESSED, nullptr);
     g_button_label = lv_label_create(g_button);
-    lv_obj_set_style_text_font(g_button_label, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(g_button_label, ui::font(20), 0);
     lv_obj_set_style_text_color(g_button_label, lv_color_white(), 0);
     lv_obj_center(g_button_label);
 

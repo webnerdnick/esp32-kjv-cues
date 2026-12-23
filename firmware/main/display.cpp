@@ -10,7 +10,7 @@ static const char *TAG = "display";
 
 namespace {
 
-constexpr int kDrawLines = 40;  // 368 x 40 x 2 B = 29 KB
+constexpr int kDrawLines = 40;  // 368 x 40 x 2 B = 29 KB (410 wide on the 2.06: 32 KB)
 
 lv_indev_t *g_input;
 esp_lcd_panel_handle_t g_panel;
@@ -34,7 +34,10 @@ lv_display_t *display_start()
 
     esp_lcd_panel_handle_t panel = nullptr;
     esp_lcd_panel_io_handle_t io = nullptr;
-    const bsp_display_config_t bsp_cfg = {};
+    bsp_display_config_t bsp_cfg = {};
+#if CONFIG_KJV_BOARD_AMOLED_2_06
+    bsp_cfg.max_transfer_sz = BSP_LCD_H_RES * kDrawLines * 2;  // one draw buffer of RGB565
+#endif
     ESP_ERROR_CHECK(bsp_display_new(&bsp_cfg, &panel, &io));
     g_panel = panel;
 

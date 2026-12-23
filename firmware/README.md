@@ -1,11 +1,22 @@
 # KJV Cues firmware (ESP32-S3)
 
-ESP-IDF firmware for the Waveshare ESP32-S3-Touch-AMOLED-1.8. Waveshare's BSP detects
-the board revision at boot (original SH8601 + FT3168, or newer CO5300 + CST816),
-so one build runs on either.
+ESP-IDF firmware for two Waveshare boards, from one source tree:
 
-Board: ESP32-S3R8, 8MB octal PSRAM, 16MB flash, 1.8" 368×448 AMOLED over QSPI,
-capacitive touch over I2C.
+| Board | Screen | Build directory | Update manifest |
+|---|---|---|---|
+| ESP32-S3-Touch-AMOLED-1.8 | 368×448 | `build/` | `manifest.json` |
+| ESP32-S3-Touch-AMOLED-2.06 (watch) | 410×502 | `build_2_06/` | `manifest-2_06.json` |
+
+Both are ESP32-S3R8 (8MB octal PSRAM) with a CO5300 AMOLED over QSPI and
+capacitive touch over I2C. On the 1.8, Waveshare's BSP detects the board
+revision at boot (original SH8601 + FT3168, or newer CO5300 + CST816). The
+2.06 has 32MB of flash, of which the first 16MB are used, and its mic goes
+through an ES7210.
+
+The board is a Kconfig choice (`main/Kconfig.projbuild`) that picks the BSP
+(`main/idf_component.yml`). Board-specific code is under
+`#if CONFIG_KJV_BOARD_AMOLED_2_06`. Layouts are written in 1.8 pixels and
+scaled by `ui::px()` / `ui::font()` (`main/ui_scale.h`): 9/8 on the 2.06.
 
 The TypeScript project at the repo root stays the source of truth for verse
 data and acts as the test oracle for the C++ port.
@@ -71,9 +82,16 @@ idf.py -p /dev/ttyACM0 bible-flash
 
 ```sh
 cd firmware
-idf.py set-target esp32s3   # first time only
-idf.py build
+./board.sh 1.8 build                      # = idf.py build
+./board.sh 2.06 build                     # = idf.py -B build_2_06 -D KJV_BOARD=2.06 build
+./board.sh 2.06 -p /dev/ttyACM0 flash     # any idf.py arguments
+./board.sh 2.06 -p /dev/ttyACM0 bible-flash
 ```
+
+Each board has its own sdkconfig (`sdkconfig` / `sdkconfig.2_06`, from
+`sdkconfig.defaults` plus `sdkconfig.defaults.2_06`) and dependency lock
+(`dependencies.lock` / `dependencies.lock.2_06`). They share
+`managed_components/`, so switching boards re-downloads the other BSP.
 
 ## Updates over Wi-Fi
 

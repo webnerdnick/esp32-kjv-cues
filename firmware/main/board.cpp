@@ -21,6 +21,17 @@ struct KnownDevice {
     const char *name;
 };
 
+#if CONFIG_KJV_BOARD_AMOLED_2_06
+constexpr KnownDevice kKnown[] = {
+    {0x15, "CST820 touch"},
+    {0x18, "ES8311 audio codec (speaker)"},
+    {0x34, "AXP2101 power management"},
+    {0x38, "FT3168/FT6146 touch"},
+    {0x40, "ES7210 microphone ADC"},
+    {0x51, "PCF85063 RTC"},
+    {0x6B, "QMI8658 IMU"},
+};
+#else
 constexpr KnownDevice kKnown[] = {
     {0x15, "CST816/CST820 touch (newer revision)"},
     {0x18, "ES8311 audio codec"},
@@ -30,6 +41,7 @@ constexpr KnownDevice kKnown[] = {
     {0x51, "PCF85063 RTC"},
     {0x6B, "QMI8658 IMU"},
 };
+#endif
 
 const char *known_name(uint8_t addr)
 {
@@ -41,6 +53,7 @@ const char *known_name(uint8_t addr)
     return "unknown";
 }
 
+#if CONFIG_KJV_BOARD_AMOLED_1_8
 // TCA9554 outputs (from Waveshare's board_variant example).
 constexpr uint32_t kExpLcdReset = IO_EXPANDER_PIN_NUM_0;
 constexpr uint32_t kExpPanelPower = IO_EXPANDER_PIN_NUM_1;
@@ -66,6 +79,10 @@ void reset_panel_and_touch()
     vTaskDelay(pdMS_TO_TICKS(150));
     ESP_LOGI(TAG, "panel and touch reset via TCA9554");
 }
+#else
+// The 2.06 has no IO expander: the BSP resets the panel on its own pin.
+void reset_panel_and_touch() {}
+#endif
 
 }  // namespace
 
@@ -108,9 +125,13 @@ const char *board_init()
     }
     ESP_LOGI(TAG, "i2c scan: %d device(s)", found);
 
+#if CONFIG_KJV_BOARD_AMOLED_2_06
+    const char *rev = has_ft3168 ? "2.06: CO5300 + FT touch" : has_cst ? "2.06: CO5300 + CST820" : "2.06: touch not found";
+#else
     const char *rev = has_ft3168 ? "SH8601 + FT3168 (original)"
                       : has_cst  ? "CO5300 + CST816 (newer)"
                                  : "touch not found";
+#endif
     ESP_LOGI(TAG, "board revision: %s", rev);
     return rev;
 }

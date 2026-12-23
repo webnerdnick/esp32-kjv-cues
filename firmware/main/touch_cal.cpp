@@ -1,4 +1,5 @@
 #include "touch_cal.h"
+#include "ui_scale.h"
 
 #include "screen_sleep.h"
 
@@ -273,7 +274,7 @@ void touch_cal_start(void (*on_done)())
 
     g_cs.prompt = lv_label_create(g_cs.overlay);
     lv_obj_set_style_text_color(g_cs.prompt, lv_color_white(), 0);
-    lv_obj_set_style_text_font(g_cs.prompt, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_font(g_cs.prompt, ui::font(24), 0);
     lv_obj_set_style_text_align(g_cs.prompt, LV_TEXT_ALIGN_CENTER, 0);
 
     show_target();

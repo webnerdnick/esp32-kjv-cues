@@ -5,6 +5,15 @@
 ## revisions of the board.
 dependencies:
   idf: ">=5.5,<6.1"
-  waveshare/esp32_s3_touch_amoled_1_8: "^2.0.3"
+  # One board package per board, picked by the KJV_BOARD choice
+  # (main/Kconfig.projbuild).
+  waveshare/esp32_s3_touch_amoled_1_8:
+    version: "^2.0.3"
+    rules:
+      - if: "$CONFIG{KJV_BOARD_AMOLED_1_8} == True"
+  waveshare/esp32_s3_touch_amoled_2_06:
+    version: "^2.0.1"
+    rules:
+      - if: "$CONFIG{KJV_BOARD_AMOLED_2_06} == True"
   lvgl/lvgl: "^9.2"
   espressif/esp_websocket_client: "^1.8.0"

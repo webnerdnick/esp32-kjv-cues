@@ -33,6 +33,7 @@
 #include "suggest.h"
 #include "touch_cal.h"
 #include "ui_live.h"
+#include "ui_scale.h"
 #include "ui_settings.h"
 #include "wifi.h"
 
@@ -97,14 +98,14 @@ void start_display()
         lv_obj_set_size(g_splash, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(g_splash, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(g_splash, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_row(g_splash, 10, 0);
+        lv_obj_set_style_pad_row(g_splash, ui::px(10), 0);
         lv_obj_t *title = lv_label_create(g_splash);
         lv_label_set_text(title, "KJV Cues");
-        lv_obj_set_style_text_font(title, &lv_font_montserrat_40, 0);
+        lv_obj_set_style_text_font(title, ui::font(40), 0);
         lv_obj_set_style_text_color(title, lv_color_hex(0xF0C860), 0);
         lv_obj_t *version = lv_label_create(g_splash);
         lv_label_set_text(version, ota_running_version());
-        lv_obj_set_style_text_font(version, &lv_font_montserrat_32, 0);
+        lv_obj_set_style_text_font(version, ui::font(32), 0);
         // Development builds have long names ("v0.1.2-3-gabc1234-dirty").
         lv_obj_set_width(version, BSP_LCD_H_RES - 40);
         lv_label_set_long_mode(version, LV_LABEL_LONG_MODE_WRAP);

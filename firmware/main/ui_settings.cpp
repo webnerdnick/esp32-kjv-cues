@@ -1,4 +1,5 @@
 #include "ui_settings.h"
+#include "ui_scale.h"
 
 #include <string>
 
@@ -18,11 +19,12 @@ namespace {
 
 // Same safe insets as the main screen: invisible edge, rounded corners, and
 // touch that stops ~40 px from the bottom.
-constexpr int kSide = 20;
-constexpr int kTop = 18;
-constexpr int kButtonH = 52;
-constexpr int kButtonBottom = 48;
-constexpr int kQrSize = 170;
+using ui::px;
+constexpr int kSide = px(20);
+constexpr int kTop = px(18);
+constexpr int kButtonH = px(52);
+constexpr int kButtonBottom = ui::kButtonBottom;
+constexpr int kQrSize = px(170);
 
 constexpr uint32_t kGold = 0xF0C860;
 constexpr uint32_t kDim = 0x9A9A9A;
@@ -45,7 +47,7 @@ lv_obj_t *button(lv_obj_t *parent, const char *text, uint32_t color, lv_event_cb
     lv_obj_set_style_shadow_width(b, 0, 0);
     lv_obj_set_style_bg_color(b, lv_color_hex(color), 0);
     lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t *l = label(b, &lv_font_montserrat_20, 0xFFFFFF, text);
+    lv_obj_t *l = label(b, ui::font(20), 0xFFFFFF, text);
     lv_obj_center(l);
     return b;
 }
@@ -58,7 +60,7 @@ lv_obj_t *qr(lv_obj_t *parent, int size = kQrSize)
     lv_qrcode_set_light_color(q, lv_color_white());
     // White border = quiet zone, so phone cameras pick it up on black.
     lv_obj_set_style_border_color(q, lv_color_white(), 0);
-    lv_obj_set_style_border_width(q, 8, 0);
+    lv_obj_set_style_border_width(q, px(8), 0);
     return q;
 }
 
@@ -271,16 +273,16 @@ lv_obj_t *switch_row(lv_obj_t *parent, int y, const char *title, const char *hin
 {
     lv_obj_t *row = lv_obj_create(parent);
     lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, BSP_LCD_H_RES - 2 * kSide - 20, 44);
+    lv_obj_set_size(row, BSP_LCD_H_RES - 2 * kSide - px(20), px(44));
     lv_obj_align(row, LV_ALIGN_TOP_MID, 0, y);
     lv_obj_set_scrollable(row, false);
-    lv_obj_t *t = label(row, &lv_font_montserrat_20, 0xFFFFFF, title);
-    lv_obj_align(t, LV_ALIGN_LEFT_MID, 8, -9);
-    lv_obj_t *h = label(row, &lv_font_montserrat_14, kDim, hint);
-    lv_obj_align(h, LV_ALIGN_LEFT_MID, 8, 13);
+    lv_obj_t *t = label(row, ui::font(20), 0xFFFFFF, title);
+    lv_obj_align(t, LV_ALIGN_LEFT_MID, px(8), px(-9));
+    lv_obj_t *h = label(row, ui::font(14), kDim, hint);
+    lv_obj_align(h, LV_ALIGN_LEFT_MID, px(8), px(13));
     lv_obj_t *sw = lv_switch_create(row);
-    lv_obj_set_size(sw, 64, 34);
-    lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
+    lv_obj_set_size(sw, px(64), px(34));
+    lv_obj_align(sw, LV_ALIGN_RIGHT_MID, px(-4), 0);
     lv_obj_set_style_bg_color(sw, lv_color_hex(0x2E7D32), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
     if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, nullptr);
@@ -296,22 +298,22 @@ void ui_setup_build()
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
     lv_obj_set_scrollable(scr, false);
 
-    lv_obj_t *title = label(scr, &lv_font_montserrat_24, kGold, "Set up KJV Cues");
+    lv_obj_t *title = label(scr, ui::font(24), kGold, "Set up KJV Cues");
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, kTop + 4);
 
-    g_setup.step = label(scr, &lv_font_montserrat_14, 0xFFFFFF);
+    g_setup.step = label(scr, ui::font(14), 0xFFFFFF);
     lv_obj_set_style_text_align(g_setup.step, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(g_setup.step, LV_ALIGN_TOP_MID, 0, kTop + 40);
+    lv_obj_align(g_setup.step, LV_ALIGN_TOP_MID, 0, kTop + px(40));
 
     g_setup.qr = qr(scr);
     g_setup.qr_data.clear();
-    lv_obj_align(g_setup.qr, LV_ALIGN_TOP_MID, 0, kTop + 84);
+    lv_obj_align(g_setup.qr, LV_ALIGN_TOP_MID, 0, kTop + px(84));
 
-    g_setup.details = label(scr, &lv_font_montserrat_20, 0xFFFFFF);
+    g_setup.details = label(scr, ui::font(20), 0xFFFFFF);
     lv_obj_set_style_text_align(g_setup.details, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(g_setup.details, LV_ALIGN_TOP_MID, 0, kTop + 84 + kQrSize + 26);
+    lv_obj_align(g_setup.details, LV_ALIGN_TOP_MID, 0, kTop + px(84) + kQrSize + px(26));
 
-    g_setup.status = label(scr, &lv_font_montserrat_14, 0xD0D0D0);
+    g_setup.status = label(scr, ui::font(14), 0xD0D0D0);
     lv_obj_set_width(g_setup.status, BSP_LCD_H_RES - 2 * kSide);
     lv_label_set_long_mode(g_setup.status, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_align(g_setup.status, LV_TEXT_ALIGN_CENTER, 0);
@@ -334,7 +336,7 @@ void ui_settings_open()
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
     lv_obj_set_scrollable(scr, false);
 
-    lv_obj_t *title = label(scr, &lv_font_montserrat_24, kGold, "Settings");
+    lv_obj_t *title = label(scr, ui::font(24), kGold, "Settings");
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, kTop + 4);
 
     lv_obj_t *back = button(scr, LV_SYMBOL_LEFT "  Back", 0x404040, on_back);
@@ -344,21 +346,21 @@ void ui_settings_open()
     g_set.menu = lv_obj_create(scr);
     lv_obj_remove_style_all(g_set.menu);
     // Ends above the Back button so it can't take its touches.
-    lv_obj_set_size(g_set.menu, BSP_LCD_H_RES, BSP_LCD_V_RES - kButtonBottom - kButtonH - 4 - (kTop + 44));
-    lv_obj_set_pos(g_set.menu, 0, kTop + 44);
+    lv_obj_set_size(g_set.menu, BSP_LCD_H_RES, BSP_LCD_V_RES - kButtonBottom - kButtonH - px(4) - (kTop + px(44)));
+    lv_obj_set_pos(g_set.menu, 0, kTop + px(44));
     // Scrolls when the settings outgrow it. Ends above Back, so it can't
     // take that button's touches.
     lv_obj_set_scroll_dir(g_set.menu, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(g_set.menu, LV_SCROLLBAR_MODE_ON);
-    lv_obj_set_style_pad_bottom(g_set.menu, 12, 0);
+    lv_obj_set_style_pad_bottom(g_set.menu, px(12), 0);
 
     const Settings s = settings_load();
     const std::string ip = wifi_ip();
-    lv_obj_t *info = label(g_set.menu, &lv_font_montserrat_14, kDim);
+    lv_obj_t *info = label(g_set.menu, ui::font(14), kDim);
     lv_obj_set_width(info, BSP_LCD_H_RES - 2 * kSide);
     lv_label_set_long_mode(info, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_align(info, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_line_space(info, 4, 0);
+    lv_obj_set_style_text_line_space(info, px(4), 0);
     const std::string joined = wifi_ssid();
     const size_t saved = settings_networks().size();
     char wifi[96];
@@ -373,17 +375,17 @@ void ui_settings_open()
     lv_obj_align(info, LV_ALIGN_TOP_MID, 0, 0);
 
     // Side by side, to leave room for the switches.
-    const int half = (BSP_LCD_H_RES - 2 * kSide - 30) / 2;
+    const int half = (BSP_LCD_H_RES - 2 * kSide - px(30)) / 2;
     lv_obj_t *change = button(g_set.menu, "Phone setup", 0x2E5E9E, on_change, half);
-    lv_obj_align(change, LV_ALIGN_TOP_MID, -(half + 10) / 2, 66);
+    lv_obj_align(change, LV_ALIGN_TOP_MID, -(half + px(10)) / 2, px(66));
 
     lv_obj_t *reset = button(g_set.menu, "Reset all", 0x7A2828, on_reset, half);
-    lv_obj_align(reset, LV_ALIGN_TOP_MID, (half + 10) / 2, 66);
+    lv_obj_align(reset, LV_ALIGN_TOP_MID, (half + px(10)) / 2, px(66));
     g_set.reset_label = lv_obj_get_child(reset, 0);
 
     // Rows 44 px tall, 18 px apart; extra room before Firmware.
-    constexpr int kRows = 66 + kButtonH + 18;
-    constexpr int kStep = 62;
+    constexpr int kRows = px(66) + kButtonH + px(18);
+    constexpr int kStep = px(62);
     switch_row(g_set.menu, kRows, "Screen sleep", "Off after 3 min idle", screen_sleep_enabled(), on_sleep_switch);
     switch_row(g_set.menu, kRows + kStep, "Pause on silence", "Disconnects after 15 s quiet", soniox_silence_pause(),
                on_silence_switch);
@@ -403,22 +405,22 @@ void ui_settings_open()
     // Firmware: version, and a button to check for / install an update.
     lv_obj_t *fw = lv_obj_create(g_set.menu);
     lv_obj_remove_style_all(fw);
-    lv_obj_set_size(fw, BSP_LCD_H_RES - 2 * kSide - 20, 44);
-    lv_obj_align(fw, LV_ALIGN_TOP_MID, 0, kRows + 4 * kStep + 16);
+    lv_obj_set_size(fw, BSP_LCD_H_RES - 2 * kSide - px(20), px(44));
+    lv_obj_align(fw, LV_ALIGN_TOP_MID, 0, kRows + 4 * kStep + px(16));
     lv_obj_set_scrollable(fw, false);
-    lv_obj_t *fw_title = label(fw, &lv_font_montserrat_20, 0xFFFFFF, "Firmware");
-    lv_obj_align(fw_title, LV_ALIGN_LEFT_MID, 8, -9);
-    g_set.fw_hint = label(fw, &lv_font_montserrat_14, kDim);
-    lv_obj_set_width(g_set.fw_hint, BSP_LCD_H_RES - 2 * kSide - 20 - 8 - 104);
+    lv_obj_t *fw_title = label(fw, ui::font(20), 0xFFFFFF, "Firmware");
+    lv_obj_align(fw_title, LV_ALIGN_LEFT_MID, px(8), px(-9));
+    g_set.fw_hint = label(fw, ui::font(14), kDim);
+    lv_obj_set_width(g_set.fw_hint, BSP_LCD_H_RES - 2 * kSide - px(20) - px(8) - px(104));
     lv_label_set_long_mode(g_set.fw_hint, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_align(g_set.fw_hint, LV_ALIGN_LEFT_MID, 8, 13);
+    lv_obj_align(g_set.fw_hint, LV_ALIGN_LEFT_MID, px(8), px(13));
     g_set.fw_button = lv_button_create(fw);
-    lv_obj_set_size(g_set.fw_button, 96, 38);
-    lv_obj_set_style_radius(g_set.fw_button, 19, 0);
+    lv_obj_set_size(g_set.fw_button, px(96), px(38));
+    lv_obj_set_style_radius(g_set.fw_button, px(19), 0);
     lv_obj_set_style_shadow_width(g_set.fw_button, 0, 0);
-    lv_obj_align(g_set.fw_button, LV_ALIGN_RIGHT_MID, -2, 0);
+    lv_obj_align(g_set.fw_button, LV_ALIGN_RIGHT_MID, px(-2), 0);
     lv_obj_add_event_cb(g_set.fw_button, on_fw_button, LV_EVENT_CLICKED, nullptr);
-    g_set.fw_button_label = label(g_set.fw_button, &lv_font_montserrat_14, 0xFFFFFF, "Check");
+    g_set.fw_button_label = label(g_set.fw_button, ui::font(14), 0xFFFFFF, "Check");
     lv_obj_center(g_set.fw_button_label);
     fw_refresh(nullptr);
     g_set.fw_timer = lv_timer_create(fw_refresh, 300, nullptr);
@@ -426,8 +428,8 @@ void ui_settings_open()
     // Phone panel: shown once the LAN page is up.
     g_set.phone = lv_obj_create(scr);
     lv_obj_remove_style_all(g_set.phone);
-    lv_obj_set_size(g_set.phone, BSP_LCD_H_RES, BSP_LCD_V_RES - kButtonBottom - kButtonH - 4 - (kTop + 40));
-    lv_obj_set_pos(g_set.phone, 0, kTop + 40);
+    lv_obj_set_size(g_set.phone, BSP_LCD_H_RES, BSP_LCD_V_RES - kButtonBottom - kButtonH - px(4) - (kTop + px(40)));
+    lv_obj_set_pos(g_set.phone, 0, kTop + px(40));
     lv_obj_set_scrollable(g_set.phone, false);
     lv_obj_set_clickable(g_set.phone, false);
     lv_obj_set_hidden(g_set.phone, true);
@@ -435,17 +437,17 @@ void ui_settings_open()
     // A smaller QR code than first-time setup, to fit the address and PIN
     // in large type underneath. 286 px tall: QR 20-176, address 182-217,
     // PIN 220-264, status 268-285.
-    constexpr int kLanQr = 140;
-    lv_obj_t *hint = label(g_set.phone, &lv_font_montserrat_14, kDim, "Scan on a phone on the same Wi-Fi:");
+    constexpr int kLanQr = px(140);
+    lv_obj_t *hint = label(g_set.phone, ui::font(14), kDim, "Scan on a phone on the same Wi-Fi:");
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 0);
     g_set.qr = qr(g_set.phone, kLanQr);
-    lv_obj_align(g_set.qr, LV_ALIGN_TOP_MID, 0, 20);
-    g_set.url = label(g_set.phone, &lv_font_montserrat_32, 0xFFFFFF);
-    lv_obj_align(g_set.url, LV_ALIGN_TOP_MID, 0, 20 + kLanQr + 16 + 6);
-    g_set.pin = label(g_set.phone, &lv_font_montserrat_40, kGold);
-    lv_obj_align(g_set.pin, LV_ALIGN_TOP_MID, 0, 220);
-    g_set.status = label(g_set.phone, &lv_font_montserrat_14, 0xD0D0D0);
-    lv_obj_align(g_set.status, LV_ALIGN_TOP_MID, 0, 268);
+    lv_obj_align(g_set.qr, LV_ALIGN_TOP_MID, 0, px(20));
+    g_set.url = label(g_set.phone, ui::font(32), 0xFFFFFF);
+    lv_obj_align(g_set.url, LV_ALIGN_TOP_MID, 0, px(20) + kLanQr + px(16) + px(6));
+    g_set.pin = label(g_set.phone, ui::font(40), kGold);
+    lv_obj_align(g_set.pin, LV_ALIGN_TOP_MID, 0, px(220));
+    g_set.status = label(g_set.phone, ui::font(14), 0xD0D0D0);
+    lv_obj_align(g_set.status, LV_ALIGN_TOP_MID, 0, px(268));
 
     lv_screen_load(scr);
 }

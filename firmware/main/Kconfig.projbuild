@@ -1,0 +1,16 @@
+menu "KJV Cues"
+
+    choice KJV_BOARD
+        prompt "Board"
+        default KJV_BOARD_AMOLED_1_8
+        help
+            Which Waveshare board to build for. Set by the board's
+            sdkconfig.defaults file; see README.md.
+
+        config KJV_BOARD_AMOLED_1_8
+            bool "ESP32-S3-Touch-AMOLED-1.8 (368x448)"
+        config KJV_BOARD_AMOLED_2_06
+            bool "ESP32-S3-Touch-AMOLED-2.06 watch (410x502)"
+    endchoice
+
+endmenu

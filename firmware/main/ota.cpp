@@ -5,6 +5,7 @@
 #include <mutex>
 
 #include "cJSON.h"
+#include "sdkconfig.h"
 #include "esp_app_desc.h"
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
@@ -22,9 +23,17 @@ static const char *TAG = "ota";
 
 namespace {
 
+// One manifest per board. The 1.8 keeps the original name, so devices on
+// older versions still find their updates.
+#if CONFIG_KJV_BOARD_AMOLED_2_06
+constexpr const char *kManifestUrl =
+    "https://github.com/webnerdnick/esp32-kjv-cues/releases/latest/download/manifest-2_06.json";
+#else
 constexpr const char *kManifestUrl =
     "https://github.com/webnerdnick/esp32-kjv-cues/releases/latest/download/manifest.json";
-constexpr const char *kProject = "kjv_cues";
+#endif
+// "kjv_cues" (1.8) or "kjv_cues_2_06": a download must match the board.
+const char *const kProject = esp_app_get_description()->project_name;
 constexpr size_t kMaxManifest = 4096;
 constexpr size_t kChunk = 4096;
 

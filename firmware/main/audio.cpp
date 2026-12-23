@@ -13,8 +13,12 @@ static const char *TAG = "audio";
 
 namespace {
 
-// ES8311 ADC gain. Tuned on the bench; see the level log lines.
-constexpr float kMicGainDb = 30.0f;
+// Mic gain. Tuned on the bench; see the level log lines.
+#if CONFIG_KJV_BOARD_AMOLED_2_06
+constexpr float kMicGainDb = 30.0f;  // ES7210
+#else
+constexpr float kMicGainDb = 30.0f;  // ES8311
+#endif
 
 AudioSink g_sink;
 

@@ -5,3 +5,6 @@ sdkconfig.old
 main/secrets.h
 data/*.bin
 build_host/
+build_2_06/
+sdkconfig.2_06
+sdkconfig.2_06.old

@@ -1,0 +1,12 @@
+# Waveshare ESP32-S3-Touch-AMOLED-2.06 watch: layered on sdkconfig.defaults.
+CONFIG_KJV_BOARD_AMOLED_2_06=y
+
+# The board has 32 MB of flash. Only the first 16 MB are used (the same
+# partition table as the 1.8), which keeps 3-byte flash addressing.
+
+# Bigger type for the bigger screen (see ui_scale.h).
+CONFIG_LV_FONT_MONTSERRAT_16=y
+CONFIG_LV_FONT_MONTSERRAT_22=y
+CONFIG_LV_FONT_MONTSERRAT_28=y
+CONFIG_LV_FONT_MONTSERRAT_36=y
+CONFIG_LV_FONT_MONTSERRAT_44=y

@@ -142,7 +142,7 @@ dependencies:
       type: idf
     version: 5.5.6
   lvgl/lvgl:
-    component_hash: 7d82410747bbfb319531449749e940f440f8414f041f9eaba13f0d1dd7f58cdd
+    component_hash: 86513f796e0ea4ffdff9f59463996e174aa76ffcd45ff2456f425db0ef6c722b
     dependencies:
     - name: espressif/freetype
       registry_url: https://components.espressif.com
@@ -171,7 +171,7 @@ dependencies:
     source:
       registry_url: https://components.espressif.com/
       type: service
-    version: 9.6.0~1
+    version: 9.6.1
   waveshare/esp32_s3_touch_amoled_1_8:
     component_hash: dd53b012d695112d0d6eaf137ec269b53b1518a64f56f2993f47e55b4e28b5f5
     dependencies:
@@ -227,6 +227,6 @@ direct_dependencies:
 - idf
 - lvgl/lvgl
 - waveshare/esp32_s3_touch_amoled_1_8
-manifest_hash: c1f949c37693a7eecbd6987e41efd7ff9d54c4b8ef829e048fd98e0055f9cfc9
+manifest_hash: 1fce8f54ae237c6590dc588b76a85c554c328a222b8fcea540e1e985709f3d16
 target: esp32s3
 version: 2.0.0
