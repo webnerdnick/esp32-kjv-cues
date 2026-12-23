@@ -8,6 +8,7 @@
 // instead: its own Wi-Fi network and a setup page for a phone (portal.cpp).
 
 #include "audio.h"
+#include "battery.h"
 #include "bible.h"
 #include "board.h"
 #include "button.h"
@@ -179,6 +180,7 @@ extern "C" void app_main(void)
     live_init();
     board_log_system_info();
     board_init();
+    battery_start();
 
     const Settings settings = settings_load();
     if (settings.wifi_ssid.empty() || settings_take_setup_request()) {

@@ -1,6 +1,7 @@
 #include "ui_live.h"
 
 #include "bsp/esp-bsp.h"
+#include "battery.h"
 #include "live.h"
 #include "soniox.h"
 #include "suggest.h"
@@ -24,7 +25,10 @@ lv_obj_t *g_button;
 lv_obj_t *g_button_label;
 int g_button_state = -1;
 
+lv_obj_t *g_topbar;   // battery + status, centred together
+lv_obj_t *g_battery;  // hidden when there's no battery
 lv_obj_t *g_status;
+int g_topbar_w;
 lv_obj_t *g_meter;
 lv_obj_t *g_spans;
 lv_span_t *g_final_span;
@@ -161,6 +165,35 @@ void on_gesture(lv_event_t *)
     show_suggestion();
 }
 
+// "<icon> 87%": the icon fills in steps, a bolt while charging.
+void show_battery()
+{
+    const BatteryState b = battery_get();
+    lv_obj_set_hidden(g_battery, !b.present);
+    int battery_w = 0;
+    if (b.present) {
+        const int p = b.percent;
+        const char *icon = b.charging ? LV_SYMBOL_CHARGE
+                           : p < 0    ? LV_SYMBOL_BATTERY_FULL
+                           : p >= 88  ? LV_SYMBOL_BATTERY_FULL
+                           : p >= 63  ? LV_SYMBOL_BATTERY_3
+                           : p >= 38  ? LV_SYMBOL_BATTERY_2
+                           : p >= 13  ? LV_SYMBOL_BATTERY_1
+                                      : LV_SYMBOL_BATTERY_EMPTY;
+        if (p >= 0) {
+            lv_label_set_text_fmt(g_battery, "%s %d%%", icon, p);
+        } else {
+            lv_label_set_text(g_battery, icon);
+        }
+        const uint32_t color = b.charging || b.full ? 0x60D060 : (p >= 0 && p <= 15) ? 0xFF6050 : 0xB0B0B0;
+        lv_obj_set_style_text_color(g_battery, lv_color_hex(color), 0);
+        lv_obj_update_layout(g_battery);
+        battery_w = lv_obj_get_width(g_battery) + px(14);
+    }
+    // The status text gets what's left, and truncates first.
+    lv_obj_set_style_max_width(g_status, g_topbar_w - battery_w, 0);
+}
+
 const char *net_icon(NetState s)
 {
     return s == NetState::Connected ? LV_SYMBOL_WIFI : LV_SYMBOL_CLOSE;
@@ -196,6 +229,7 @@ void refresh(lv_timer_t *)
         lv_obj_set_style_bg_color(g_button, lv_color_hex(s.listening ? 0xB03030 : 0x2E7D32), 0);
     }
 
+    show_battery();
     lv_label_set_text_fmt(g_status, "%s  %s", net_icon(s.net), s.detail.c_str());
     lv_obj_set_style_text_color(g_status, lv_color_hex(stt_color(s.stt)), 0);
 
@@ -236,12 +270,26 @@ void ui_live_build()
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
     lv_obj_set_scrollable(scr, false);
 
-    g_status = lv_label_create(scr);
-    lv_obj_set_width(g_status, BSP_LCD_H_RES - 2 * kSide - px(40));
+    // Top line: battery (when there is one), then the Wi-Fi/status text.
+    g_topbar_w = BSP_LCD_H_RES - 2 * kSide - px(40);
+    g_topbar = lv_obj_create(scr);
+    lv_obj_remove_style_all(g_topbar);
+    lv_obj_set_size(g_topbar, g_topbar_w, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(g_topbar, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(g_topbar, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(g_topbar, px(14), 0);
+    lv_obj_set_scrollable(g_topbar, false);
+    lv_obj_align(g_topbar, LV_ALIGN_TOP_MID, 0, kTop + px(4));
+
+    g_battery = lv_label_create(g_topbar);
+    lv_obj_set_style_text_font(g_battery, ui::font(14), 0);
+    lv_obj_set_hidden(g_battery, true);
+
+    g_status = lv_label_create(g_topbar);
+    lv_obj_set_width(g_status, LV_SIZE_CONTENT);
     lv_label_set_long_mode(g_status, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_style_text_align(g_status, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_max_width(g_status, g_topbar_w, 0);
     lv_obj_set_style_text_font(g_status, ui::font(14), 0);
-    lv_obj_align(g_status, LV_ALIGN_TOP_MID, 0, kTop + px(4));
 
     g_meter = lv_bar_create(scr);
     lv_obj_set_size(g_meter, px(180), px(6));
