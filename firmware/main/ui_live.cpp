@@ -2,12 +2,16 @@
 
 #include "bsp/esp-bsp.h"
 #include "battery.h"
+#include "display.h"
 #include "live.h"
 #include "soniox.h"
 #include "suggest.h"
 #include "ui_settings.h"
 #include "lvgl.h"
 #include "ui_scale.h"
+#if CONFIG_KJV_BOARD_AMOLED_2_06
+#include "ui_watch.h"
+#endif
 
 namespace {
 
@@ -139,12 +143,33 @@ void show_suggestion()
 // transcript strip, as the gesture fires after some upward travel. Set in
 // ui_live_build (230 on the 1.8).
 int g_swipe_up_min_y;
+int g_card_top;     // top of the verse card: above it is the status line
+int g_press_y = -1;  // where the current touch started
+
+void on_press(lv_event_t *)
+{
+    lv_point_t pt;
+    lv_indev_get_point(display_input(), &pt);
+    g_press_y = pt.y;
+}
 bool g_swiped;                     // this touch was a swipe, not a button tap
 
 void on_gesture(lv_event_t *)
 {
     lv_indev_t *indev = lv_indev_active();
     const lv_dir_t dir = lv_indev_get_gesture_dir(indev);
+#if CONFIG_KJV_BOARD_AMOLED_2_06
+    // Watch face: swipe down from the status line shows it; while it's up,
+    // swipe up hides it and other swipes do nothing.
+    if (ui_watch_shown()) {
+        if (dir == LV_DIR_TOP) ui_watch_show(false);
+        return;
+    }
+    if (dir == LV_DIR_BOTTOM && g_press_y >= 0 && g_press_y < g_card_top) {
+        ui_watch_show(true);
+        return;
+    }
+#endif
     if (dir == LV_DIR_TOP) {
         lv_point_t pt;
         lv_indev_get_point(indev, &pt);
@@ -305,6 +330,7 @@ void ui_live_build()
     const int card_w = BSP_LCD_H_RES - 2 * kSide;
     const int card_h = strip_top - px(8) - card_top;
     g_swipe_up_min_y = strip_top - px(70);
+    g_card_top = card_top;
 
     g_empty = lv_label_create(scr);
     lv_obj_set_width(g_empty, card_w);
@@ -402,6 +428,15 @@ void ui_live_build()
     lv_obj_set_style_text_font(g_button_label, ui::font(20), 0);
     lv_obj_set_style_text_color(g_button_label, lv_color_white(), 0);
     lv_obj_center(g_button_label);
+
+#if CONFIG_KJV_BOARD_AMOLED_2_06
+    ui_watch_build(scr);
+    static bool press_hooked = false;
+    if (!press_hooked && display_input()) {
+        lv_indev_add_event_cb(display_input(), on_press, LV_EVENT_PRESSED, nullptr);
+        press_hooked = true;
+    }
+#endif
 
     refresh(nullptr);
     lv_timer_create(refresh, 100, nullptr);

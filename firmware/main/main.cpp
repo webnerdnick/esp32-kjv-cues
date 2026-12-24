@@ -12,7 +12,6 @@
 #include "bible.h"
 #include "board.h"
 #include "button.h"
-#include "chime.h"
 #include "display.h"
 #include "bsp/esp-bsp.h"
 #include "esp_heap_caps.h"
@@ -83,7 +82,7 @@ constexpr int kFadeMs = 300;
 int64_t g_splash_at;
 lv_obj_t *g_splash;
 
-// Screen on, title fading in, chime. The rest of boot carries on meanwhile.
+// Screen on, title fading in. The rest of boot carries on meanwhile.
 void start_display()
 {
     if (!display_start()) {
@@ -117,7 +116,6 @@ void start_display()
         bsp_display_unlock();
     }
     g_splash_at = esp_timer_get_time();
-    chime_play();
 }
 
 // After the splash has had its time: touch calibration if needed, then the
