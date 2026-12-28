@@ -70,7 +70,9 @@ private:
     bool recently_shown(const VerseRef &ref, int64_t now, int64_t window) const;
     Suggestion make(Passage p, Source source, std::string reason, int64_t now);
     std::vector<Suggestion> from_mentions(const std::string &text, int64_t now);
-    std::string search_window() const;
+    // The newest words for BM25, from segment `first_segment` on.
+    std::string search_window(size_t first_segment = 0) const;
+    std::optional<Suggestion> from_phrase(int64_t now);
     std::optional<Suggestion> from_quote(int64_t now);
     std::optional<Suggestion> from_topics(const std::string &text, int64_t now);
     std::optional<Suggestion> from_search(int64_t now);
@@ -83,8 +85,14 @@ private:
     std::map<std::string, int64_t> shown_at_;
     std::map<uint32_t, int64_t> topic_at_;
     int next_id_ = 1;
+    // Last chapter-only mention ("Amos chapter 6"), for a verse said in the
+    // next segment ("... and verse 12").
+    VerseRef chapter_said_{};
+    int64_t chapter_said_at_ = 0;
     int64_t last_local_at_;
     int words_since_search_ = 0;
+    size_t quoted_upto_ = 0;
+    bool repeat_quote_ = false;  // this segment repeats a quote shown recently  // segments_ index after the last phrase quote
     bool claude_ = false;
     bool claude_busy_ = false;
     int words_since_claude_ = 0;

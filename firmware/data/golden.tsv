@@ -306,7 +306,7 @@ refs	Romans, chapter 6.	44 6 1 3@0
 refs	Romans, 6:4	44 6 4 0@0
 refs	I read a Psalm, 23 times	
 refs	Romans, 8 verse 28	
-refs	Romans chapter six and verse four	44 6 1 3@0
+refs	Romans chapter six and verse four	44 6 4 0@0
 refs	I have been so stressed about money and paying the bills	
 refs	my dad passed away last week and I am grieving	
 refs	I can’t forgive him for what he did, the bitterness and resentment	
@@ -446,12 +446,12 @@ engine	1	11000	still anxious honestly
 engine	1	30000	my mom passed away and I am grieving	Matthew 5:4|topic|Grief
 engine	1	240000	anxious again today	Matthew 6:34|topic|Worry
 engine	1	480000	anxious again, so worried	1 Peter 5:7|topic|Worry
-engine	2	0	the Lord is my shepherd I shall not want	
+engine	2	0	the Lord is my shepherd I shall not want	Psalms 23:1|search|Quoted
 engine	2	5000	he maketh me to lie down in green pastures he leadeth me beside the still waters	Psalms 23:2|search|Quoted
 engine	2	30000	he restoreth my soul he leadeth me in the paths of righteousness for his name sake	Psalms 23:3|search|Quoted
 engine	2	60000	yea though I walk through the valley of the shadow of death I will fear no evil for thou art with me	Psalms 23:4|search|Quoted
-engine	2	90000	thy rod and thy staff they comfort me thou preparest a table before me in the presence of mine enemies	Matthew 5:44|topic|Conflict
-engine	2	120000	thou anointest my head with oil my cup runneth over surely goodness and mercy shall follow me	Psalms 23:5|search|Quoted
+engine	2	90000	thy rod and thy staff they comfort me thou preparest a table before me in the presence of mine enemies	Psalms 23:5|search|Quoted
+engine	2	120000	thou anointest my head with oil my cup runneth over surely goodness and mercy shall follow me	Psalms 23:6|search|Quoted
 engine	3	0	segment 0 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	Ephesians 4:32|topic|Forgiveness
 engine	3	7000	segment 1 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
 engine	3	14000	segment 2 we were talking about how the prodigal son came home to his father who ran to meet him and forgave him	
@@ -685,15 +685,15 @@ engine	3	1603000	segment 229 we were talking about how the prodigal son came hom
 engine	4	44226	Luke 1:45.	Luke 1:45|mentioned|Mentioned
 engine	4	66724	You know, we can talk about God's sovereignty, we can talk about man's.	
 engine	4	74302	Free will, or why God and His perfect goodness allows suffering.	Romans 8:28|topic|Hard times
-engine	4	95239	"Fear thou not, for I am with thee; be not dismayed."	Isaiah 41:10|topic|Fear
+engine	4	95239	"Fear thou not, for I am with thee; be not dismayed."	Isaiah 41:10|search|Quoted
 engine	4	97463	"For I am thy God."	
-engine	4	106634	"For I know the thoughts that I think toward you,	
-engine	4	122703	the thoughts of peace and of evil, not to give you an expected end."	Jeremiah 29:11|search|Quoted
+engine	4	106634	"For I know the thoughts that I think toward you,	Jeremiah 29:11|search|Quoted
+engine	4	122703	the thoughts of peace and of evil, not to give you an expected end."	
 engine	4	141223	Luke 1:27.	Luke 1:27|mentioned|Mentioned
 engine	5	0	the peace of God which passeth all understanding shall keep your hearts	Philippians 4:7|search|Quoted
 engine	5	15000	trust in the Lord with all thine heart and lean not unto thine own understanding	Proverbs 3:5|search|Quoted
-engine	5	20000	in the beginning God created the heaven and the earth	
-engine	5	40000	in the beginning God created the heaven and the earth	Genesis 1:1|search|Quoted
+engine	5	20000	in the beginning God created the heaven and the earth	Genesis 1:1|search|Quoted
+engine	5	40000	in the beginning God created the heaven and the earth	
 engine	5	60000	so yeah the traffic was terrible this morning and I spilled coffee on my shirt	
 engine	5	90000	be careful for nothing but in every thing by prayer and supplication with thanksgiving	Philippians 4:6|search|Quoted
 parse	Phil 4:6-7	49 4 6 7
@@ -727,3 +727,20 @@ claude	0	55000	still so anxious about money honestly			Philippians 4:6-7|topic|W
 claude	0	200000	okay so anyway we should pray about all of this together tonight before we go to bed	Phil 4:6-7|Pray instead of worrying;;Psalm 119:1-20|Too long a range	so we were talking about how hard it has been since my brother and I stopped speaking to each other turn to John 3:16 and I really want to fix things with him before the holidays come around this year honestly he said he forgave me but I am not sure he meant it at all I keep worrying about money and the bills and whether we can pay rent this month or not still so anxious about money honestly okay so anyway we should pray about all of this together tonight before we go to bed|Matthew 5:24;Proverbs 18:19;John 3:16;Ephesians 4:32;Philippians 4:6-7	Psalms 119:1-6|claude|Too long a range
 claude	0	230000	what does it say in first Corinthians 13			
 claude	0	260000	yeah the weather is nice today and the kids are at school so we have some quiet time		so we were talking about how hard it has been since my brother and I stopped speaking to each other turn to John 3:16 and I really want to fix things with him before the holidays come around this year honestly he said he forgave me but I am not sure he meant it at all I keep worrying about money and the bills and whether we can pay rent this month or not still so anxious about money honestly okay so anyway we should pray about all of this together tonight before we go to bed what does it say in first Corinthians 13 yeah the weather is nice today and the kids are at school so we have some quiet time|Matthew 5:24;Proverbs 18:19;John 3:16;Ephesians 4:32;Philippians 4:6-7;Psalms 119:1-6	
+engine	phrase0	0	For God so loved the world	John 3:16|search|Quoted
+engine	phrase1	0	I can do all things through Christ	Philippians 4:13|search|Quoted
+engine	phrase2	0	Be still and know that I am God	Psalms 46:10|search|Quoted
+engine	phrase3	0	Greater love hath no man than this	John 15:13|search|Quoted
+engine	phrase4	0	Faith cometh by hearing	Romans 10:17|search|Quoted
+engine	phrase5	0	we went down to the river and sat by the water for a while	
+engine	phrase6	0	then he said to them that he would go up to the city in the morning	
+engine	phrase7	0	and they said unto him we will go with thee	
+engine	phrase8	0	honestly the Lord has been so good to me this year	
+refs	Amos chapter 6 and verse 12.	29 6 12 0@0
+refs	amos chapter six and verse twelve	29 6 12 0@0
+engine	amos1	0	Amos chapter 6 and verse 12.	Amos 6:12|mentioned|Mentioned
+engine	amos3	0	Amos chapter 6	Amos 6:1-3|mentioned|Mentioned
+engine	amos3	1000	and verse 12.	Amos 6:12|mentioned|Mentioned
+engine	amos4	0	Amos chapter six	Amos 6:1-3|mentioned|Mentioned
+engine	amos4	30000	and verse twelve	
+refs	Amos, chapter 6, and verse 12.	29 6 12 0@0

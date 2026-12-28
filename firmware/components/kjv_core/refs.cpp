@@ -366,6 +366,12 @@ std::vector<SpokenRef> RefFinder::find(std::string_view transcript) const
                         }
                         g = ws_plus(s, g);
                         if (g == std::string::npos) continue;
+                        // Spoken "chapter 6 and verse 12": (?:and\s+)?
+                        {
+                            const size_t an = lit(s, g, "and");
+                            const size_t g2 = an == std::string::npos ? an : ws_plus(s, an);
+                            if (g2 != std::string::npos) g = g2;
+                        }
                         // (?:verses?|v\.?)
                         std::vector<size_t> word_ends;
                         const size_t vs = lit(s, g, "verse");
