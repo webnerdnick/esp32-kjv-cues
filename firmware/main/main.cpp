@@ -13,6 +13,7 @@
 #include "board.h"
 #include "button.h"
 #include "display.h"
+#include "display_link.h"
 #include "bsp/esp-bsp.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -55,6 +56,7 @@ void on_segment(const std::string &segment)
 {
     transcript_text(segment);
     suggest_feed(segment);
+    display_link_segment(segment);
 }
 
 // BOOT tap: wakes the screen if it's off, otherwise Listen/Stop.
@@ -212,6 +214,8 @@ extern "C" void app_main(void)
         settings_request_setup();
         esp_restart();
     });
+    // ESP-NOW to a 7" display, if switched on in Settings.
+    display_link_start();
 
     if (settings.soniox_key.empty()) {
         live_set_stt(SttState::Off, "No Soniox key: hold BOOT for settings");

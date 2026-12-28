@@ -112,6 +112,18 @@ git tag v0.2.0 && git push origin v0.2.0
 the tag, and attaches `kjv_cues.bin` and `manifest.json` to the release.
 Updates replace the app only; the Bible data partition stays as flashed.
 
+## Send to a 7" display
+
+Settings → **Send to 7" display** makes this board the microphone for a
+Waveshare ESP32-S3-Touch-LCD-7 running the KJV Cues 7" firmware. The
+transcript goes to the 7" as you speak, and the 7"'s Listen button starts and
+stops listening here. The boards find each other over ESP-NOW, and over UDP
+on the local network when the access points put them on different Wi-Fi
+channels (mesh networks). The switch's hint shows the linked display.
+
+`main/link_proto.h` and `main/link_transport.h` are shared with the 7"
+firmware and must stay identical in both.
+
 ## Controls
 
 - **Listen / Stop** button on screen, or tap the side **BOOT** button. The

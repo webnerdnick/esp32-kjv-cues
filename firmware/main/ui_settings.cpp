@@ -8,6 +8,7 @@
 #include "lvgl.h"
 #include "portal.h"
 #include "screen_sleep.h"
+#include "display_link.h"
 #include "soniox.h"
 #include "transcript.h"
 #include "ota.h"
@@ -128,6 +129,7 @@ struct {
     lv_obj_t *fw_button;
     lv_obj_t *fw_button_label;
     lv_timer_t *fw_timer;
+    lv_obj_t *link_hint;
 } g_set;
 
 void settings_close()
@@ -220,8 +222,14 @@ void on_claude_switch(lv_event_t *e)
     suggest_set_claude(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
 }
 
+void on_link_switch(lv_event_t *e)
+{
+    display_link_set_enabled(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
+}
+
 void fw_refresh(lv_timer_t *)
 {
+    if (g_set.link_hint) lv_label_set_text(g_set.link_hint, display_link_status().c_str());
     const OtaInfo o = ota_info();
     const char *button = nullptr;  // hidden while busy
     char hint[80];
@@ -402,11 +410,18 @@ void ui_settings_open()
                transcript_card_present() ? "One file a day on the microSD card" : "No microSD card found",
                transcript_enabled(), on_transcript_switch);
 
+    // Send to a 7" display (ESP-NOW); the hint shows the link as it changes.
+    lv_obj_t *link_sw = switch_row(g_set.menu, kRows + 4 * kStep, "Send to 7\" display",
+                                   display_link_status().c_str(), display_link_enabled(), on_link_switch);
+    g_set.link_hint = lv_obj_get_child(lv_obj_get_parent(link_sw), 1);
+    lv_label_set_long_mode(g_set.link_hint, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_width(g_set.link_hint, BSP_LCD_H_RES - 2 * kSide - px(20) - px(8) - px(76));
+
     // Firmware: version, and a button to check for / install an update.
     lv_obj_t *fw = lv_obj_create(g_set.menu);
     lv_obj_remove_style_all(fw);
     lv_obj_set_size(fw, BSP_LCD_H_RES - 2 * kSide - px(20), px(44));
-    lv_obj_align(fw, LV_ALIGN_TOP_MID, 0, kRows + 4 * kStep + px(16));
+    lv_obj_align(fw, LV_ALIGN_TOP_MID, 0, kRows + 5 * kStep + px(16));
     lv_obj_set_scrollable(fw, false);
     lv_obj_t *fw_title = label(fw, ui::font(20), 0xFFFFFF, "Firmware");
     lv_obj_align(fw_title, LV_ALIGN_LEFT_MID, px(8), px(-9));
